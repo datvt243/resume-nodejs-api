@@ -55,6 +55,32 @@ describe('byManualOrder', () => {
     const list = [{ _id: 'none', order: null, startDate: 9 }, { _id: 'ordered', order: 3 }];
     expect(list.sort(byManualOrder).map((e) => e._id)).toEqual(['ordered', 'none']);
   });
+
+  it('puts unordered company projects before personal or untyped ones, each by startDate newest first', () => {
+    const list = [
+      { _id: 'personal2024', type: 'personal', startDate: 2024 },
+      { _id: 'company2020', type: 'company', startDate: 2020 },
+      { _id: 'untyped2025', startDate: 2025 },
+      { _id: 'company2023', type: 'company', startDate: 2023 },
+      { _id: 'companyNoDate', type: 'company' },
+    ];
+    expect(list.sort(byManualOrder).map((e) => e._id)).toEqual(['company2023', 'company2020', 'companyNoDate', 'untyped2025', 'personal2024']);
+  });
+
+  it('keeps an ordered personal project before an unordered company one', () => {
+    const list = [{ _id: 'company', type: 'company', startDate: 9 }, { _id: 'personal', type: 'personal', order: 0 }];
+    expect(list.sort(byManualOrder).map((e) => e._id)).toEqual(['personal', 'company']);
+  });
+
+  it('breaks a tie on order by type before startDate', () => {
+    const list = [{ _id: 'personal', type: 'personal', order: 0, startDate: 9 }, { _id: 'company', type: 'company', order: 0, startDate: 1 }];
+    expect(list.sort(byManualOrder).map((e) => e._id)).toEqual(['company', 'personal']);
+  });
+
+  it('uses the exact order sequence when every project is ordered', () => {
+    const list = [{ _id: 'c', type: 'company', order: 1 }, { _id: 'p', type: 'personal', order: 0 }];
+    expect(list.sort(byManualOrder).map((e) => e._id)).toEqual(['p', 'c']);
+  });
 });
 
 describe('baseFindDocument with manualOrder', () => {

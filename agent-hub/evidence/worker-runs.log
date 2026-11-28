@@ -7,3 +7,4 @@
 2026-11-20T12:37:11Z role=verifier outcome=SEAL node=account-settings rerun=none spawn=fresh hub_bytes_before=99105 hub_bytes_after=99107
 2026-11-20T12:40:56Z role=implementer outcome=blocked node=confirm-general-info-unique-index hub_bytes_before=99107 verifier_rerun=n/a
 2026-11-20T12:52:52Z role=verifier outcome=SEAL node=confirm-general-info-unique-index rerun=none spawn=fresh hub_bytes_before=99107 hub_bytes_after=99103
+2026-11-28T14:31:01Z role=verifier outcome=SEAL node=project-default-sort-company rerun=none spawn=fresh hub_bytes_before=101741 hub_bytes_after=101491

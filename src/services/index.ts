@@ -73,15 +73,24 @@ interface baseProp<T extends CrudDocument> {
  */
 export const MANUALLY_ORDERED_COLLECTIONS: ReadonlySet<string> = new Set(['educations', 'projects']);
 
+const companyFirst = (e: { type?: unknown }): number => (e.type === 'company' ? 0 : 1);
+
 /**
- * CV display order: entries with a manual `order` first, ascending; then
- * the rest, newest `startDate` first. Equal `order` values (possible after
- * a restore) also fall back to `startDate`.
+ * CV display order: entries with a manual `order` first, ascending; then,
+ * within the same `order` (or none), `type: 'company'` before the rest
+ * (projects; education has no `type`, so this step is a no-op there); then
+ * newest `startDate` first. Mirrors the frontend's `compareProjects`.
  */
-export const byManualOrder = (a: { order?: unknown; startDate?: unknown }, b: { order?: unknown; startDate?: unknown }): number => {
+export const byManualOrder = (
+  a: { order?: unknown; type?: unknown; startDate?: unknown },
+  b: { order?: unknown; type?: unknown; startDate?: unknown },
+): number => {
   const orderA = typeof a.order === 'number' ? a.order : Infinity;
   const orderB = typeof b.order === 'number' ? b.order : Infinity;
   if (orderA !== orderB) return orderA - orderB;
+  const typeA = companyFirst(a);
+  const typeB = companyFirst(b);
+  if (typeA !== typeB) return typeA - typeB;
   return (Number(b.startDate) || 0) - (Number(a.startDate) || 0);
 };
 
