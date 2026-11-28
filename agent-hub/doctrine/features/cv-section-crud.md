@@ -2,8 +2,9 @@
 
 - Status: verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/cv-section-crud-spec.md`
 - Source: backfill from code
-- Issues: #381, #402, #403, #404, #413 (verified by `evidence/verifier/2026-11-14/education-project-manual-order-seal.md`, see "Manual display order")
+- Issues: #381, #402, #403, #404, #413 (verified by `evidence/verifier/2026-11-14/education-project-manual-order-seal.md`, see "Manual display order"), #502 (verified by `evidence/verifier/2026-11-28/project-default-sort-company-seal.md`, see rule 15b)
 - Anchors: `src/candidate_profile/BaseController.ts`, `src/candidate_profile/BaseService.ts`, `src/services/index.ts`, `src/routers/api/v1/education.route.ts`, `src/routers/api/v1/experience.route.ts`, `src/routers/api/v1/award.route.ts`, `src/routers/api/v1/certificate.route.ts`, `src/routers/api/v1/project.route.ts`, `src/routers/api/v1/reference.route.ts`, `src/candidate_profile/education/`, `src/candidate_profile/experience/`, `src/candidate_profile/awards/`, `src/candidate_profile/certificates/`, `src/candidate_profile/project/`, `src/candidate_profile/reference_information/`, `src/middlewares/uploadImages.middleware.ts`, `src/models/education.model.ts`, `src/models/project.model.ts`, `src/candidate_me/index.ts`
+- Last verified: 2005465
 
 ## Goal
 A signed-in candidate manages the list-style sections of their CV with
@@ -107,6 +108,26 @@ entries with the same `order` (e.g. after a restore) fall back to
 `startDate` descending between them; reorder success → 200 with
 `data: null`, like delete/restore.
 
+### Project type step in the default order (#502, verified)
+Follow-up from datvt243/resume-vuejs-website#406 (operator decision Q17,
+2026-11-24): the frontend sorts projects `order` ascending (missing
+last) → `type` company before personal → `startDate` descending
+(`resume-vuejs-website/src/utilities/sectionOrder.ts`, `compareProjects`).
+The backend must produce that same order, so Preview / public page match
+Download CV / ATS for projects that were never dragged.
+15b. Projects only, everywhere rule 15 applies (owner list without
+    `?sort`, `api/me`, public PDF, owner export in every format, ATS
+    check): entries with an `order` first, ascending; then, between
+    entries with the same `order` value (which includes "no `order`"),
+    `type` `company` first and `personal` after; a project whose `type`
+    is missing or any value other than `company` counts as `personal`;
+    then `startDate` descending within each group. The `type` step also
+    breaks a tie between two equal `order` values, as the frontend's
+    `compareProjects` does (this replaces the analyst choice above for
+    projects only).
+15c. Education order stays exactly rule 15 (no `type` step). An explicit
+    `?sort` still wins (rule 2). Experience is untouched (rule 16).
+
 ## Acceptance criteria
 - `npx jest src/__tests__/candidate_profile/BaseController.test.ts src/__tests__/candidate_profile/BaseService.test.ts` passes.
 - `npx jest src/__tests__/services/baseCreateDocument.test.ts src/__tests__/services/baseFindDocument.test.ts src/__tests__/services/baseSoftDelete.test.ts src/__tests__/services/baseUpdatePatchSoftDelete.test.ts` passes.
@@ -123,6 +144,10 @@ entries with the same `order` (e.g. after a restore) fall back to
 - #413: after reorder `{ ids: [B, A] }`, `GET /api/v1/education` (no `?sort`) returns B, A.
 - #413: `PUT /api/v1/education/update` with `order: 5` in the body → HTTP 200, stored `order` unchanged.
 - #413: `npx jest src/__tests__/services/createPDF.ats.test.ts src/__tests__/candidate_me/index.test.ts` passes unchanged (experience ordering untouched).
+- #502: `npx jest src/__tests__/services/manualOrder.test.ts` passes, including new cases: projects without `order` `[personal 2024, company 2020, (no type) 2025, company 2023]` sort to `company 2023, company 2020, (no type) 2025, personal 2024` (same fixture as the frontend's `sectionOrder.spec.ts`); an ordered personal project still comes before an unordered company one; the existing education cases keep their current expected output.
+- #502: `npm test` passes and `npm run build` succeeds.
+- #502: with projects P1 (`personal`, startDate 2024), C1 (`company`, startDate 2020), none reordered: `GET /api/v1/project` (no `?sort`), `GET /api/me/<slug>` `projects`, and `GET /api/v1/download-pdf?format=json` `projects` all return C1, P1.
+- #502: same data, `GET /api/v1/project?sort=-startDate` returns P1, C1 (explicit sort wins).
 
 ## Edge cases
 - `GET /?limit=0` or non-numeric → all entries (no pagination).
@@ -131,6 +156,10 @@ entries with the same `order` (e.g. after a restore) fall back to
 - #413: two projects reordered, a third created afterwards → the two ordered ones first (by `order`), the new one last; the next reorder must list all three.
 - #413: an ordered entry is soft-deleted → it disappears from every CV view; restored → it comes back with its old `order`.
 - #413: `?profile=` lists only education A and C of A, B, C ordered C, B, A → output C, A.
+- #502: an unordered company project with no `startDate` → after every dated unordered company project, before every unordered personal one.
+- #502: two projects with the same `order` value (after a restore), one personal one company → company first, whatever the dates.
+- #502: every project is ordered (a reorder call ran) → output is exactly the `order` sequence; `type` has no effect.
+- #502: `?profile=` subset of projects → same relative order as the full list.
 
 ## Out of scope
 - Hard delete of a single entry (only via account delete).
@@ -161,3 +190,4 @@ entries with the same `order` (e.g. after a restore) fall back to
 | 2026-11-08 | Behavior 12: education `major.vi` min 1; award `link` optional, a URL (http/https) when present | operator answer #414 | short-values-validation |
 | 2026-11-14 | Added draft rules 13–16 (manual display order for education + project) + 4 open questions | issue #413, operator decision 2026-11-07; the `cv-timeline-sections.md` doc named in the issue never existed on disk, so it lands here | - |
 | 2026-11-14 | #413 Q1–Q4 answered: full `ids` list, owner list uses the order, `order` ignored on create/update, experience unchanged | operator answers 2026-11-14 | - |
+| 2026-11-28 | Added draft rules 15b–15c (project `type` step: company before personal, before `startDate`) | issue #502, operator decision Q17 2026-11-24 (frontend parity), see `evidence/analyst/2026-11-28/project-default-sort-company-spec.md` | - |
