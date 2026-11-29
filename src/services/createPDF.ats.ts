@@ -111,6 +111,22 @@ const buildContactLine = (contact: AtsContactInfo): string => {
   return parts.join(' &middot; ');
 };
 
+const LANGUAGE_LEVELS = ['basic', 'intermediate', 'advanced', 'expert'];
+
+/** `English (Advanced)`: a known level in the CV language, a legacy free-text level as stored, no level → the language alone. */
+export const languageLine = ({ language, level }: Language, lang: SupportedLang): string => {
+  const label = LANGUAGE_LEVELS.includes(level) ? t(`cv.languageLevels.${level}`, lang) : level;
+  return label ? `${language} (${label})` : language;
+};
+
+/** Main and familiar skill names, plus the professional skills not already picked as one of them — the rows the frontend CV layout prints. */
+export const splitSkills = ({ mainSkills = [], familiarSkills = [], professionalSkills = [] }: GeneralInformationData) => {
+  const main = mainSkills.map((s) => s.name);
+  const familiar = familiarSkills.map((s) => s.name);
+  const picked = new Set([...main, ...familiar]);
+  return { main, familiar, professional: professionalSkills.filter((s) => !picked.has(s.name)) };
+};
+
 const buildSkillsSection = ({
   generalInformation,
   lang,
@@ -120,11 +136,14 @@ const buildSkillsSection = ({
   lang: SupportedLang;
   includePersonalSkills: boolean;
 }): AtsSection | null => {
-  const { professionalSkills = [], professionalSkillsGroup = [], personalSkills = [] } = generalInformation;
-  if (!professionalSkills.length && !(includePersonalSkills && personalSkills.length)) return null;
+  const { professionalSkillsGroup = [], personalSkills = [] } = generalInformation;
+  const { main, familiar, professional: professionalSkills } = splitSkills(generalInformation);
+  if (!main.length && !familiar.length && !professionalSkills.length && !(includePersonalSkills && personalSkills.length)) return null;
 
   const lines: string[] = [];
   const otherLabel = t('cv.otherSkillsGroup', lang);
+  if (main.length) lines.push(`<li>${t('cv.mainSkills', lang)}: ${main.map(escapeHtml).join(', ')}</li>`);
+  if (familiar.length) lines.push(`<li>${t('cv.familiarSkills', lang)}: ${familiar.map(escapeHtml).join(', ')}</li>`);
 
   if (professionalSkillsGroup.length) {
     for (const group of professionalSkillsGroup) {
@@ -138,7 +157,7 @@ const buildSkillsSection = ({
   }
 
   if (includePersonalSkills && personalSkills.length) {
-    lines.push(`<li>${otherLabel}: ${personalSkills.map((s: Skill) => escapeHtml(s.name)).join(', ')}</li>`);
+    lines.push(`<li>${t('cv.personalSkills', lang)}: ${personalSkills.map((s: Skill) => escapeHtml(s.name)).join(', ')}</li>`);
   }
 
   return { id: 'skills', heading: t('cv.skills', lang), bodyHtml: `<ul>${lines.join('')}</ul>` };
@@ -240,7 +259,7 @@ const buildAwardsSection = (list: Award[], lang: SupportedLang): AtsSection | nu
 
 const buildLanguagesSection = (list: Language[], lang: SupportedLang): AtsSection | null => {
   if (!list.length) return null;
-  const items = list.map((l) => `<li>${escapeHtml(l.language)} (${escapeHtml(l.level)})</li>`).join('');
+  const items = list.map((l) => `<li>${escapeHtml(languageLine(l, lang))}</li>`).join('');
   return { id: 'languages', heading: t('cv.languages', lang), bodyHtml: `<ul>${items}</ul>` };
 };
 

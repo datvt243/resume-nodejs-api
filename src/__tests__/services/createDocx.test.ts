@@ -172,3 +172,73 @@ describe('createCVDocx download filename', () => {
     expect(await send({ email: 'a@b.com', firstName: 'Đạt', lastName: 'Võ', cvFileName: 'Dat Vo CV' }, 'en')).toBe('attachment; filename="Dat_Vo_CV_EN.docx"');
   });
 });
+
+describe('buildDocxContent skills, language level and lang labels', () => {
+  const record = {
+    generalInformation: {
+      mainSkills: [{ name: 'Vue' }],
+      familiarSkills: [{ name: 'Go' }],
+      professionalSkills: [{ name: 'Vue', exp: 3 }, { name: 'Node', exp: 2 }],
+      personalSkills: [{ name: 'Teamwork' }],
+      foreignLanguages: [
+        { language: 'English', level: 'advanced' },
+        { language: 'French', level: 'Fluent' },
+        { language: 'German', level: '' },
+      ],
+    },
+    references: [{ fullName: 'An', position: 'CTO', company: 'Acme', phone: '1' }],
+  };
+
+  it('lists main, familiar, professional (minus picked) and personal skills in the CV language', () => {
+    const skills = buildDocxContent(record, 'en').sections.find((s) => s.heading === 'Skills');
+    expect(skills?.lines).toEqual(['Main skills: Vue', 'Familiar skills: Go', 'Professional skills: Node', 'Personal skills: Teamwork']);
+  });
+
+  it('translates known language levels and labels for lang=en', () => {
+    const { sections } = buildDocxContent(record, 'en');
+    expect(sections.find((s) => s.heading === 'Languages')?.lines).toEqual(['English (Advanced), French (Fluent), German']);
+    expect(sections.find((s) => s.heading === 'References')?.lines).toEqual(['An — CTO at Acme — Tel: 1']);
+  });
+
+  it('keeps Vietnamese for the default lang', () => {
+    const { sections } = buildDocxContent(record);
+    expect(sections.find((s) => s.heading === 'Ngoại ngữ')?.lines).toEqual(['English (Khá), French (Fluent), German']);
+    expect(sections.find((s) => s.heading === 'Kỹ năng')?.lines[0]).toBe('Kỹ năng chính: Vue');
+  });
+});
+
+describe('buildDocxContent lang=en with every section filled', () => {
+  it('has no Vietnamese label anywhere', () => {
+    const content = buildDocxContent(
+      {
+        firstName: 'Jane',
+        lastName: 'Roe',
+        socialMedia: { github: 'https://github.com/jr' },
+        generalInformation: {
+          career: 'Dev',
+          careerGoal: 'Lead',
+          mainSkills: [{ name: 'Vue' }],
+          familiarSkills: [{ name: 'Go' }],
+          professionalSkills: [{ name: 'Node', exp: 2 }],
+          personalSkills: [{ name: 'Teamwork' }],
+          foreignLanguages: [{ language: 'English', level: 'expert' }],
+        },
+        experiences: [
+          { company: 'Acme', position: 'Dev', startDate: 1, endDate: 2, isCurrent: true, description: 'x' },
+          { company: '', position: '', startDate: 1, endDate: 2, isCurrent: false, description: '', isCareerBreak: true, careerBreakType: 'travel' },
+        ],
+        projects: [{ name: 'P', position: 'Dev', startDate: 1, endDate: 2, isWorking: true, description: 'x' }],
+        educations: [{ school: 'HCMUS', major: 'CS', startDate: 1, endDate: 2, isCurrent: false, description: '' }],
+        awards: [{ name: 'A', organization: 'Org', issueDate: 1, description: '' }],
+        certificates: [{ name: 'C', organization: 'Org', startDate: 1, endDate: 2, isNoExpiration: false, description: '' }],
+        references: [{ fullName: 'An', position: 'CTO', company: 'Acme', phone: '1' }],
+      },
+      'en',
+    );
+    const text = content.sections.map((s) => [s.heading, ...s.lines].join('\n')).join('\n');
+    expect(content.sections.map((s) => s.heading)).toEqual(['', 'Career orientation', 'Skills', 'Experience', 'Projects', 'Education', 'Awards', 'Certifications', 'Languages', 'References']);
+    expect(text).toContain('Career break — Travel');
+    expect(text).toContain('Present');
+    expect(text).not.toMatch(/[À-ỹ]/);
+  });
+});

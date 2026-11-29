@@ -50,12 +50,11 @@ export const fnAtsCheck = async (req: Request, res: Response, next: NextFunction
 
     if (template === 'classic') {
       /**
-       * The classic template hardcodes Vietnamese section labels (not
-       * localized) and sets no PDF metadata, so standard-headings and
-       * metadata have nothing to judge — `template` marks them not
-       * applicable and they drop out of the score.
+       * Only the ATS template is graded on standard headings and PDF
+       * metadata (classic sets none), so `template` marks both not
+       * applicable for classic and they drop out of the score.
        */
-      buffer = await renderPdfBuffer(candidateData);
+      buffer = await renderPdfBuffer(candidateData, lang);
     } else {
       const atsResult = await renderAtsPdfBuffer(candidateData, { lang });
       buffer = atsResult.buffer;

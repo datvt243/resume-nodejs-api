@@ -104,7 +104,7 @@ describe('buildAtsContent', () => {
 
     const withPersonal = buildAtsContent({ RECORD: fixture, lang: 'en', options: { includePersonalSkills: true } });
     const skillsSectionWithPersonal = withPersonal.sections.find((s) => s.id === 'skills');
-    expect(skillsSectionWithPersonal?.bodyHtml).toContain('Communication');
+    expect(skillsSectionWithPersonal?.bodyHtml).toContain('Personal skills: Communication');
   });
 
   it('groups professional skills by professionalSkillsGroup, ungrouped skills fall under "Other"', () => {
@@ -270,5 +270,32 @@ describe('career break entries (#267)', () => {
     const { html } = pageRenderAts({ RECORD: withBreak, lang });
     expect(html).toContain(`<p class="entry-title">${title}</p>`);
     expect(html).not.toContain('<p class="entry-title"> — </p>');
+  });
+});
+
+describe('ATS skills and language level', () => {
+  const record: AggregatedCandidateData = {
+    ...fixture,
+    generalInformation: {
+      mainSkills: [{ name: 'Vue' }],
+      familiarSkills: [{ name: 'Go' }],
+      professionalSkills: [{ name: 'Vue', exp: 3 }, { name: 'Node', exp: 2 }],
+      foreignLanguages: [{ language: 'English', level: 'advanced' }, { language: 'French', level: 'Fluent' }],
+    },
+  };
+
+  it('prints main and familiar skills first and drops them from the professional rows', () => {
+    const { html } = pageRenderAts({ RECORD: record, lang: 'en' });
+    expect(html).toContain('<li>Main skills: Vue</li><li>Familiar skills: Go</li><li>Other: Node</li>');
+  });
+
+  it('renders a skills section from main skills alone', () => {
+    const { html } = pageRenderAts({ RECORD: { ...fixture, generalInformation: { mainSkills: [{ name: 'Vue' }] } }, lang: 'en' });
+    expect(html).toContain('<li>Main skills: Vue</li>');
+  });
+
+  it('translates a known language level and keeps a legacy one', () => {
+    expect(pageRenderAts({ RECORD: record, lang: 'en' }).html).toContain('<li>English (Advanced)</li><li>French (Fluent)</li>');
+    expect(pageRenderAts({ RECORD: record, lang: 'vi' }).html).toContain('<li>English (Khá)</li>');
   });
 });
