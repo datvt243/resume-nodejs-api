@@ -61,7 +61,6 @@ flowchart TD
 |---|---|---|
 | `fix-candidate-password-leak` | PENDING | `src/candidate/candidate.service.ts` — `handlerGetInformationByEmail` has no `.select()` at all; `handlerGetInformationById` double-wraps `whitelistSelect([select])`, making the select a permanent no-op. Result: `GET /api/v1/candidate/:email` and `PUT/PATCH /candidate/update` return the raw bcrypt password hash in the response. |
 | `fix-refresh-token-expiry-unused` | PENDING | `TOKEN_EXP_IN` (`.env`, already exported in config) is never used at any `jwtSign()` call site (`auth.service.ts`, `auth.controller.ts`, `api/v1/auth/services/login.ts`) — access and refresh tokens always share the same default 1h expiry, so the refresh token is pointless. |
-| `owner-export-profile-filter` | SEALED | 2026-11-10 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-10/owner-export-profile-filter-seal.md`. |
 | `profile-section-ids-ownership` | SEALED | 2026-11-10 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-10/profile-section-ids-ownership-seal.md`. |
 | `job-applications-validate` | SEALED | 2026-11-14 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-14/job-applications-validate-seal.md`. |
 | `education-project-manual-order` | SEALED | 2026-11-14 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-14/education-project-manual-order-seal.md`. |
@@ -81,3 +80,4 @@ flowchart TD
 | `project-default-sort-company` | SEALED | 2026-11-28 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-28/project-default-sort-company-seal.md`. |
 | `export-skills-languages-lang` | SEALED | 2026-11-29 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-29/export-skills-languages-lang-seal.md`. |
 | `docs-mark-resolved-traps` | SEALED | 2026-11-29 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-29/docs-mark-resolved-traps-seal.md`. |
+| `register-model-validation` | SEALED | 2026-11-30 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-30/register-model-validation-seal.md`. |

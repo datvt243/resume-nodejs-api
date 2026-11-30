@@ -20,6 +20,7 @@ import { createResetToken, consumeResetToken } from '@/utils/passwordReset';
 import { createVerificationToken, consumeVerificationToken } from '@/utils/emailVerification';
 import { invalidateAllSessions, getSessionsInvalidatedAt } from '@/utils/sessionRevocation';
 import { ErrorCode } from '@/errors';
+import { toAppError } from '@/utils/helper';
 import { sendAuthLinkEmail } from '@/services/mail';
 import { logger } from '@/logger';
 
@@ -151,6 +152,21 @@ describe('auth.service', () => {
         message: 'Email đã tồn tại',
       });
       expect(bcrypt.bcryptGenerateSalt).not.toHaveBeenCalled();
+    });
+
+    it('#506 — fails model validation with 400 VALIDATION_ERROR + details and stores nothing', async () => {
+      const RealModel = jest.requireActual('@/models/candidate.model').default;
+      (CandidateModel.validate as jest.Mock).mockImplementationOnce((obj) => RealModel.validate(obj));
+
+      const err: unknown = await handlerRegister({ email: 'not-an-email', password: 'pass123' }).catch((e: unknown) => e);
+      expect(toAppError(err)).toMatchObject({
+        errorCode: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400,
+        errors: [expect.objectContaining({ field: 'email' })],
+      });
+      expect((CandidateModel.findOne as jest.Mock).mock.calls).toHaveLength(0);
+      expect(bcrypt.bcryptGenerateSalt).not.toHaveBeenCalled();
+      expect((CandidateModel.create as jest.Mock).mock.calls).toHaveLength(0);
     });
   });
 
