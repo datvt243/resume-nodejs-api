@@ -42,12 +42,11 @@ export const isEmailAlreadyExists = async (email: string) => {
 export const handlerRegister = async (item: Auth, lang: string = DEFAULT_LANG) => {
   const { email, password } = item;
 
+  // Model rules checked before any DB lookup or hashing; a Mongoose ValidationError becomes 400 VALIDATION_ERROR in toAppError.
+  await CandidateModel.validate({ email, password });
+
   const emailHasExits = await isEmailAlreadyExists(email);
   if (emailHasExits) throw new AppError({ message: t('auth.emailAlreadyExists', lang), errorCode: ErrorCode.EMAIL_EXISTS });
-
-  /**
-   * TODO: validate data với mongo model.valid
-   */
 
   const bcryptPwd = await bcryptGenerateSalt(password);
   // Vanity slug auto-generated here since no name is collected at
