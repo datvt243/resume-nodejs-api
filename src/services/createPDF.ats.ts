@@ -64,7 +64,7 @@ const formatDateRange = ({
   return `${start} – ${end}`;
 };
 
-const escapeHtml = (value: string): string =>
+export const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface AtsContactInfo {
@@ -100,7 +100,7 @@ export interface AtsContentOptions {
   includePersonalSkills?: boolean;
 }
 
-const buildContactLine = (contact: AtsContactInfo): string => {
+export const buildContactLine = (contact: AtsContactInfo): string => {
   const parts: string[] = [];
   if (contact.city) parts.push(escapeHtml(contact.city));
   if (contact.phone) parts.push(`<a href="tel:${escapeHtml(contact.phone)}">${escapeHtml(contact.phone)}</a>`);
@@ -397,7 +397,7 @@ export const pageRenderAts = ({
   return { email: content.email, html, content };
 };
 
-const slugifyFilename = (value: string): string =>
+export const slugifyFilename = (value: string): string =>
   value
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -436,6 +436,20 @@ export const renderAtsPdfBuffer = async (data: AggregatedCandidateData, options:
   const { lang = 'vi', pageFormat = 'A4' } = options;
   const { content, html } = pageRenderAts({ RECORD: data, lang, options: options.contentOptions });
 
+  const buffer = await applyPdfMetadata(await printHtmlToPdf(html, pageFormat), {
+    title: `${content.fullName} - ${content.headline || 'CV'} CV`,
+    author: content.fullName,
+    subject: content.headline || 'CV',
+    keywords: content.keywords,
+    creator: 'Resume API',
+    language: lang,
+  });
+
+  return { buffer, content };
+};
+
+/** Prints self-contained HTML to a PDF buffer; shared by the ATS CV and the cover letter export. */
+export const printHtmlToPdf = async (html: string, pageFormat: 'A4' | 'Letter' = 'A4'): Promise<Buffer> => {
   const executablePath = process.env['PUPPETEER_EXECUTABLE_PATH'];
   const browser = await puppeteer.launch({
     ...(executablePath ? { executablePath } : {}),
@@ -464,17 +478,7 @@ export const renderAtsPdfBuffer = async (data: AggregatedCandidateData, options:
   } finally {
     await browser.close().catch(() => undefined);
   }
-
-  buffer = await applyPdfMetadata(buffer, {
-    title: `${content.fullName} - ${content.headline || 'CV'} CV`,
-    author: content.fullName,
-    subject: content.headline || 'CV',
-    keywords: content.keywords,
-    creator: 'Resume API',
-    language: lang,
-  });
-
-  return { buffer, content };
+  return buffer;
 };
 
 /**

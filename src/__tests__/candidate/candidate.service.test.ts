@@ -26,6 +26,7 @@ jest.mock('@/models', () => ({
   Award: { deleteMany: jest.fn(), find: jest.fn() },
   Application: { deleteMany: jest.fn() },
   Profile: { deleteMany: jest.fn() },
+  CoverLetter: { deleteMany: jest.fn() },
   Visit: { deleteMany: jest.fn(), find: jest.fn(), countDocuments: jest.fn() },
   ShareLink: { deleteMany: jest.fn() },
 }));
@@ -95,6 +96,7 @@ const CV_SECTION_MODEL_KEYS = [
   'Award',
   'Application',
   'Profile',
+  'CoverLetter',
 ] as const;
 
 describe('candidate.service.ts handlerDelete (issue #158)', () => {

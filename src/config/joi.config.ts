@@ -30,7 +30,7 @@ const objectIdValidator = Joi.extend((joi) => ({
   },
 }));
 
-export const _id = objectIdValidator.objectId().required();
+export const _id: Joi.StringSchema = objectIdValidator.objectId().required();
 
 export const candidateId = Joi.string();
 

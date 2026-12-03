@@ -34,6 +34,7 @@ const CV_SECTION_MODELS: Model<CrudDocument>[] = [
   MODELS.Award as unknown as Model<CrudDocument>,
   MODELS.Application as unknown as Model<CrudDocument>,
   MODELS.Profile as unknown as Model<CrudDocument>,
+  MODELS.CoverLetter as unknown as Model<CrudDocument>,
 ];
 
 /**

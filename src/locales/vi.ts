@@ -143,6 +143,13 @@ export default {
     statusTransitionInvalid: 'Không thể đổi sang trạng thái này: trạng thái chỉ được tiến lên, và accepted hoặc rejected là trạng thái cuối',
     getStatsSuccess: 'Lấy thống kê đơn ứng tuyển thành công',
   },
+  coverLetter: {
+    applicationNotFound: 'Đơn ứng tuyển đã chọn không tồn tại hoặc đã bị xoá',
+    invalidId: 'ID thư xin việc không hợp lệ',
+    notFound: 'Không tìm thấy thư xin việc',
+    exportSuccess: 'Lấy thư xin việc thành công',
+    documentTitle: 'Thư xin việc',
+  },
   cvTailor: {
     completed: 'Đã xếp hạng các mục CV theo mô tả công việc',
     saved: 'Đã tạo hồ sơ CV phù hợp',
@@ -323,5 +330,8 @@ export default {
     status: 'Trạng thái',
     note: 'Ghi chú',
     jobLink: 'Liên kết công việc',
+    title: 'Tiêu đề',
+    body: 'Nội dung thư',
+    applicationId: 'Đơn ứng tuyển',
   },
 };
