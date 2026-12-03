@@ -55,6 +55,10 @@ export default {
       subject: 'Your account email was changed',
       body: 'The email of your account was changed to {newEmail}.\n\nIf you did not do this, reset your password and contact support.',
     },
+    applicationFollowUp: {
+      subject: 'Time to follow up on a job application',
+      body: 'It is time to follow up on your application for {position} at {company}.\n\nOpen your tracker:\n{link}',
+    },
   },
   validation: {
     hasErrors: 'Validation has errors',
@@ -129,6 +133,7 @@ export default {
   application: {
     profileNotFound: 'The selected CV profile does not exist or has been deleted',
     statusTransitionInvalid: 'This status change is not allowed: a status can only move forward, and accepted or rejected is final',
+    getStatsSuccess: 'Application stats retrieved',
   },
   profile: {
     entryNotFound: 'One or more selected entries do not exist, have been deleted, or are not yours',

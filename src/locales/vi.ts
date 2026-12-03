@@ -55,6 +55,10 @@ export default {
       subject: 'Email tài khoản đã được thay đổi',
       body: 'Email tài khoản của bạn đã được đổi thành {newEmail}.\n\nNếu không phải bạn, hãy đặt lại mật khẩu và liên hệ hỗ trợ.',
     },
+    applicationFollowUp: {
+      subject: 'Đến lúc theo dõi một đơn ứng tuyển',
+      body: 'Đã đến lúc theo dõi đơn ứng tuyển vị trí {position} tại {company}.\n\nMở trang quản lý đơn ứng tuyển:\n{link}',
+    },
   },
   validation: {
     hasErrors: 'Dữ liệu không hợp lệ',
@@ -129,6 +133,7 @@ export default {
   application: {
     profileNotFound: 'CV profile đã chọn không tồn tại hoặc đã bị xoá',
     statusTransitionInvalid: 'Không thể đổi sang trạng thái này: trạng thái chỉ được tiến lên, và accepted hoặc rejected là trạng thái cuối',
+    getStatsSuccess: 'Lấy thống kê đơn ứng tuyển thành công',
   },
   profile: {
     entryNotFound: 'Một hoặc nhiều mục đã chọn không tồn tại, đã bị xoá hoặc không thuộc về bạn',

@@ -21,5 +21,10 @@ export const schemaApplication = Joi.object({
   profileId: Joi.string()
     .pattern(/^[0-9a-fA-F]{24}$/)
     .allow(null, ''),
+  followUpAt: Joi.number().integer().min(0).allow(null),
+  followUpEmail: Joi.boolean(),
+  // Server-owned; stripped so an application read from GET can be sent back unchanged.
+  statusHistory: Joi.any().strip(),
+  followUpReminderSentAt: Joi.any().strip(),
   candidateId,
 });
