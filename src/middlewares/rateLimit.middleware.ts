@@ -90,7 +90,7 @@ export const createRateLimiter = (opts: RateLimitOptions = {}): RequestHandler =
           throw lastError;
         };
 
-        const current = (await withRetry(() => client.incr(key))) as number;
+        const current = await withRetry<number>(() => client.incr(key));
         if (current === 1) {
           await withRetry(() => client.pExpire(key, windowMs));
         }
@@ -140,7 +140,7 @@ export const createRateLimiter = (opts: RateLimitOptions = {}): RequestHandler =
 
 const rateLimitMiddleware = createRateLimiter();
 
-// Credential routes only (login/register/password reset, v1 + v2 share one bucket): stricter than the global limit, so it actually binds.
+// Credential routes only (login/register/password reset, one shared bucket): stricter than the global limit, so it actually binds.
 const authLimiter = createRateLimiter({ max: 10, windowMs: 15 * 60 * 1000, keyPrefix: 'auth-rl' });
 
 export { memStore, rateLimitMiddleware, authLimiter };
