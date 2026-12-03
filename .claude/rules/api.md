@@ -40,7 +40,7 @@ state-changing requests must also pass the double-submit CSRF check (see Securit
 |---|---|---|
 | GET | `/:email` | Get own profile by email (self only — another candidate's email → 404, same as unknown) |
 | PUT | `/update` | Full update |
-| PATCH | `/update` | Partial update |
+| PATCH | `/update` | Partial update (incl. `visitDigestEmail` boolean, default false — opt-in weekly visit digest email, sent by `npm run digest:visits:prod` from a Render cron job) |
 | DELETE | `/` | Delete own account + all CV section data (self only, via `req.user._id`) |
 | POST | `/upload-cv` | Upload own PDF résumé (multer, max 5MB) |
 | GET | `/cv-file` | Download own uploaded résumé |

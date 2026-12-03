@@ -62,6 +62,9 @@ const schema = new Schema(
     },
     // đã xác thực email chưa — không chặn login, chỉ để frontend tự quyết định hiển thị
     emailVerified: { type: Boolean, default: false, required: false },
+    // opt-in weekly visit digest email; visitDigestSentWeek = ISO week already mailed, server-owned
+    visitDigestEmail: { type: Boolean, default: false },
+    visitDigestSentWeek: { type: String, default: null },
     // soft-delete — null nghĩa là chưa xoá
     deletedAt: { type: Number, default: null },
   },
