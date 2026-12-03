@@ -14,6 +14,7 @@ import { handleError } from '@/utils';
 import { BadRequestError } from '@/errors';
 import { t } from '@/utils/i18n';
 import { handlerGetAboutMe, profileNotFound } from '@/candidate_me/index';
+import { canViewPublicly, findActiveShareLink } from '@/candidate_profile/profile/shareLink.service';
 import { cvFilename, renderAtsPdfBuffer, type AtsContent } from '@/services/createPDF.ats';
 import type { AggregatedCandidateData } from '@/types/candidate.type';
 import type { SupportedLang } from '@/utils/i18n';
@@ -71,10 +72,13 @@ export const fnDownloadPublicPdf = async (req: Request, res: Response, next: Nex
   const profileId = typeof req.query['profile'] === 'string' ? req.query['profile'] : undefined;
 
   try {
-    const _me = await handlerGetAboutMe({ identifier, lang, profileId });
-    const data = _me.data as (AggregatedCandidateData & { isPublic?: boolean }) | null;
-    // Private profile answers exactly like an unknown one, same as fnGetAboutMe.
-    if (!data || data.isPublic === false) return next(profileNotFound(lang));
+    const share = req.query['share'];
+    const link = share === undefined ? null : await findActiveShareLink(share);
+    if (share !== undefined && !link) return next(profileNotFound(lang));
+    const _me = await handlerGetAboutMe({ identifier, lang, profileId: link ? String(link.profileId) : profileId });
+    const data = _me.data as (AggregatedCandidateData & { _id?: unknown; isPublic?: boolean }) | null;
+    // Private profile answers exactly like an unknown one unless opened through its own share link, same as fnGetAboutMe.
+    if (!data || !canViewPublicly(data, link)) return next(profileNotFound(lang));
 
     const { buffer, content } = await renderCached(data, lang);
     res.setHeader('Content-Disposition', `attachment; filename="${cvFilename({ cvFileName: data.cvFileName, content, lang })}"`);

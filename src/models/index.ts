@@ -13,6 +13,7 @@ import generalInformation from './generalInformation.model';
 import Profile from './profile.model';
 import Project from './project.model';
 import Reference from './reference.modal';
+import ShareLink from './shareLink.model';
 import Visit from './visit.model';
 
-export { Application, Award, Candidate, Certificate, Education, Experience, generalInformation, Profile, Project, Reference, Visit };
+export { Application, Award, Candidate, Certificate, Education, Experience, generalInformation, Profile, Project, Reference, ShareLink, Visit };

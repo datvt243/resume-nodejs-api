@@ -151,6 +151,13 @@ export default {
   profile: {
     entryNotFound: 'One or more selected entries do not exist, have been deleted, or are not yours',
   },
+  shareLink: {
+    profileNotFound: 'CV profile not found',
+    notFound: 'Share link not found',
+    created: 'Share link created',
+    listed: 'Share links fetched successfully',
+    revoked: 'Share link revoked',
+  },
   project: {
     experienceNotFound: 'The selected work experience does not exist or has been deleted',
   },
@@ -258,9 +265,15 @@ export default {
     'number.greater': 'End date must be greater than start date',
     'object.base': '{{label}} must be an object',
     'array.base': '{{label}} must be an array',
+    'date.base': '{{label}} must be a valid date',
+    'date.format': '{{label}} must be an ISO date-time',
+    'date.greater': '{{label}} must be in the future',
+    'date.max': '{{label}} is too far in the future',
     'objectId.base': '{{label}} must be a valid ObjectId',
   },
   fieldLabels: {
+    expiresAt: 'Expiry date',
+    label: 'Label',
     jobDescription: 'Job description',
     experienceId: 'Work experience',
     email: 'Email',
