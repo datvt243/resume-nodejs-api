@@ -318,6 +318,12 @@ const options: swaggerJsdoc.Options = {
               description:
                 "CV profile sent with this application: one of the candidate's own non-deleted profiles (anything else → 400). null or '' unlinks; omit on update to keep the current link. Kept if the profile is deleted later.",
             },
+            snapshotId: {
+              type: 'string',
+              nullable: true,
+              description:
+                "CV snapshot sent with this application (GET /api/v1/cv/versions): one of the candidate's own snapshots (anything else → 400 at snapshotId). null or '' unlinks; omit on update to keep it. Returned as the id, not populated. A snapshot linked from a non-deleted application is never evicted.",
+            },
             statusHistory: {
               type: 'array',
               readOnly: true,
@@ -355,6 +361,19 @@ const options: swaggerJsdoc.Options = {
             expiresAt: { type: 'string', format: 'date-time' },
             viewCount: { type: 'integer', description: 'Visits stored through this link (24h per-IP dedup applies)' },
             revokedAt: { type: 'string', format: 'date-time', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        CvSnapshot: {
+          type: 'object',
+          description: 'Frozen copy of one PDF/DOCX CV export. List items omit `data`.',
+          properties: {
+            _id: { type: 'string' },
+            template: { type: 'string', enum: ['classic', 'modern', 'ats'], description: 'Template actually rendered (DOCX with template=ats is classic)' },
+            format: { type: 'string', enum: ['pdf', 'docx'] },
+            lang: { type: 'string', enum: ['vi', 'en'] },
+            profileId: { type: 'string', nullable: true, description: 'CV profile applied; null = unfiltered' },
+            data: { type: 'object', description: 'The object `GET /api/v1/download-pdf?format=json` returned as `data` at export time' },
             createdAt: { type: 'string', format: 'date-time' },
           },
         },

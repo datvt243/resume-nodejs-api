@@ -29,6 +29,7 @@ jest.mock('@/models', () => ({
   CoverLetter: { deleteMany: jest.fn() },
   Visit: { deleteMany: jest.fn(), find: jest.fn(), countDocuments: jest.fn() },
   ShareLink: { deleteMany: jest.fn() },
+  CvSnapshot: { deleteMany: jest.fn() },
 }));
 
 jest.mock('@/utils/sessionRevocation', () => ({ invalidateAllSessions: jest.fn().mockResolvedValue(true) }));
@@ -119,6 +120,7 @@ describe('candidate.service.ts handlerDelete (issue #158)', () => {
     (MODELS.Candidate.deleteOne as jest.Mock).mockReturnValue({ exec: jest.fn().mockResolvedValue({}) });
     (MODELS.Visit.deleteMany as jest.Mock).mockReturnValue({ exec: jest.fn().mockResolvedValue({ deletedCount: 0 }) });
     (MODELS.ShareLink.deleteMany as jest.Mock).mockReturnValue({ exec: jest.fn().mockResolvedValue({ deletedCount: 0 }) });
+    (MODELS.CvSnapshot.deleteMany as jest.Mock).mockReturnValue({ exec: jest.fn().mockResolvedValue({ deletedCount: 0 }) });
   });
 
   afterEach(() => {
@@ -139,13 +141,14 @@ describe('candidate.service.ts handlerDelete (issue #158)', () => {
     expect(invalidateAllSessions).not.toHaveBeenCalled();
   });
 
-  it("hard-deletes the candidate's visits and share links and revokes every session", async () => {
+  it("hard-deletes the candidate's visits, share links and CV snapshots and revokes every session", async () => {
     (MODELS.Candidate.findById as jest.Mock).mockResolvedValue({ _id: 'cand5' });
 
     await handlerDelete('cand5');
 
     expect((MODELS as any).Visit.deleteMany).toHaveBeenCalledWith({ candidateId: 'cand5' });
     expect((MODELS as any).ShareLink.deleteMany).toHaveBeenCalledWith({ candidateId: 'cand5' });
+    expect((MODELS as any).CvSnapshot.deleteMany).toHaveBeenCalledWith({ candidateId: 'cand5' });
     expect(invalidateAllSessions).toHaveBeenCalledWith('cand5');
   });
 

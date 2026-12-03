@@ -57,7 +57,10 @@ router.use('/cover-letter', asyncHandler(verifyToken), routeCoverLetter);
  *       separate/weaker credential. Trade-off: unlike a header, a token in
  *       the URL is exposed in server access logs and browser history, which
  *       is why this is the only endpoint in the API that accepts it this
- *       way.
+ *       way. Each successful PDF/DOCX CV export (not `format=json`, not
+ *       `coverLetter`) also records a snapshot, listed at
+ *       `GET /api/v1/cv/versions`; an export identical to the newest
+ *       snapshot records nothing.
  *     security:
  *       - bearerAuth: []
  *       - queryTokenAuth: []

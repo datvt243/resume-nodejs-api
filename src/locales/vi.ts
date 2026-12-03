@@ -140,6 +140,7 @@ export default {
   },
   application: {
     profileNotFound: 'CV profile đã chọn không tồn tại hoặc đã bị xoá',
+    snapshotNotFound: 'Phiên bản CV đã chọn không tồn tại',
     statusTransitionInvalid: 'Không thể đổi sang trạng thái này: trạng thái chỉ được tiến lên, và accepted hoặc rejected là trạng thái cuối',
     getStatsSuccess: 'Lấy thống kê đơn ứng tuyển thành công',
   },
@@ -157,6 +158,11 @@ export default {
   },
   profile: {
     entryNotFound: 'Một hoặc nhiều mục đã chọn không tồn tại, đã bị xoá hoặc không thuộc về bạn',
+  },
+  cvVersion: {
+    listed: 'Lấy danh sách phiên bản CV thành công',
+    fetched: 'Lấy phiên bản CV thành công',
+    notFound: 'Không tìm thấy phiên bản CV',
   },
   shareLink: {
     profileNotFound: 'Không tìm thấy profile CV',

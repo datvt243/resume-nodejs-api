@@ -61,7 +61,6 @@ flowchart TD
 |---|---|---|
 | `fix-candidate-password-leak` | PENDING | `src/candidate/candidate.service.ts` — `handlerGetInformationByEmail` has no `.select()` at all; `handlerGetInformationById` double-wraps `whitelistSelect([select])`, making the select a permanent no-op. Result: `GET /api/v1/candidate/:email` and `PUT/PATCH /candidate/update` return the raw bcrypt password hash in the response. |
 | `fix-refresh-token-expiry-unused` | PENDING | `TOKEN_EXP_IN` (`.env`, already exported in config) is never used at any `jwtSign()` call site (`auth.service.ts`, `auth.controller.ts`, `api/v1/auth/services/login.ts`) — access and refresh tokens always share the same default 1h expiry, so the refresh token is pointless. |
-| `translate-vietnamese-docs` | SEALED | 2026-11-16 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-16/translate-vietnamese-docs-seal.md`. |
 | `contributing-kit-template` | SEALED | 2026-11-16 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-16/contributing-kit-template-seal.md`. |
 | `auth-service-throw-apperror` | SEALED | 2026-11-17 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-17/auth-service-throw-apperror-seal.md`. |
 | `hide-password-select-false` | SEALED | 2026-11-18 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-18/hide-password-select-false-seal.md`. |
@@ -81,3 +80,4 @@ flowchart TD
 | `visit-digest` | SEALED | 2026-12-03 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-03/visit-digest-seal.md |
 | `profile-share-links` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/profile-share-links-seal.md |
 | `cover-letter` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/cover-letter-seal.md |
+| `cv-snapshots` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/cv-snapshots-seal.md |

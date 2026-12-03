@@ -212,3 +212,5 @@
 | `profile-share-links` | SEALED | #512 — expiring, revocable per-recruiter share links to one CV profile (`POST/GET /api/v1/profile/:id/share`, `DELETE .../share/:shareId`; `?share=` on public profile/PDF, body `share` on visit). Spec: `doctrine/features/profile-share-links.md`. Plan: `evidence/implementer/2026-12-04/profile-share-links-plan.md`; diff: `evidence/implementer/2026-12-04/profile-share-links-diff.md` (sealed_pending_verifier). |
 
 | `cover-letter` | SEALED | #513 — new `cover_letter` CV section (CRUD at `/api/v1/cover-letter`, `applicationId` ownership-checked) + letter-only export via `download-pdf?coverLetter=<id>` (pdf/docx/json). Spec: `doctrine/features/cover-letter.md`. |
+
+| `cv-snapshots` | SEALED | #514 — snapshot history of exported CVs. Acceptance: doctrine/features/cv-snapshots.md `## Acceptance criteria` (pointer + copy). Plan: evidence/implementer/2026-12-04/cv-snapshots-plan.md |
