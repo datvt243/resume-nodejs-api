@@ -65,6 +65,24 @@ describe('rateLimit middleware (in-memory)', () => {
     expect(status).toHaveBeenCalledWith(429);
   });
 
+  it('perUser keys on the user only: one bucket across IPs, separate per user', async () => {
+    const limiter = createRateLimiter({ max: 1, windowMs: 60 * 60 * 1000, keyPrefix: 'test-user-rl', perUser: true }) as unknown as (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => Promise<void>;
+    const status = jest.fn().mockReturnValue({ json: jest.fn() });
+    const res = { setHeader: jest.fn(), status } as unknown as Response;
+
+    await limiter(makeReq('1.1.1.1', '/x', { _id: 'u1' }), res, next);
+    await limiter(makeReq('2.2.2.2', '/x', { _id: 'u1' }), res, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(status).toHaveBeenCalledWith(429);
+
+    await limiter(makeReq('2.2.2.2', '/x', { _id: 'u2' }), res, next);
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
   it('separates limits by IP and userId', async () => {
     const limiter = createRateLimiter({ max: 1, windowMs: 60 * 60 * 1000, keyPrefix: 'test-rl' });
     const res = makeRes();
@@ -129,5 +147,50 @@ describe('memStore cleanup job', () => {
     await Promise.resolve();
 
     expect(memStore.has(key)).toBe(false);
+  });
+});
+
+describe('rateLimit middleware (Redis)', () => {
+  const redis = jest.requireMock<{ isRedisAvailable: jest.Mock; getRedisClient: jest.Mock }>('@/services/redis');
+  type Limiter = (req: Request, res: Response, next: NextFunction) => Promise<void>;
+  const req = { ip: '1.2.3.4', socket: { remoteAddress: '1.2.3.4' }, path: '/x', user: { _id: 'u1' } } as unknown as Request;
+  const makeRes = () => {
+    const status = jest.fn().mockReturnValue({ json: jest.fn() });
+    return { res: { setHeader: jest.fn(), status } as unknown as Response, status };
+  };
+
+  beforeEach(() => {
+    memStore.clear();
+    redis.isRedisAvailable.mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    redis.isRedisAvailable.mockReturnValue(false);
+    redis.getRedisClient.mockReturnValue(null);
+  });
+
+  it('falls back to the in-memory store when Redis fails, so the limit still binds', async () => {
+    redis.getRedisClient.mockReturnValue({ incr: jest.fn().mockRejectedValue(new Error('down')) });
+    const limiter = createRateLimiter({ max: 1, windowMs: 60_000, keyPrefix: 'redis-down', perUser: true }) as unknown as Limiter;
+    const next = jest.fn();
+    const { res, status } = makeRes();
+
+    await limiter(req, res, next);
+    await limiter(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(status).toHaveBeenCalledWith(429);
+  }, 10_000);
+
+  it('re-sets a missing expiry on a blocked key', async () => {
+    const client = { incr: jest.fn().mockResolvedValue(5), pTTL: jest.fn().mockResolvedValue(-1), pExpire: jest.fn().mockResolvedValue(true) };
+    redis.getRedisClient.mockReturnValue(client);
+    const limiter = createRateLimiter({ max: 1, windowMs: 60_000, keyPrefix: 'no-ttl', perUser: true }) as unknown as Limiter;
+    const { res, status } = makeRes();
+
+    await limiter(req, res, jest.fn());
+
+    expect(status).toHaveBeenCalledWith(429);
+    expect(client.pExpire).toHaveBeenCalledWith('no-ttl:u1', 60_000);
   });
 });

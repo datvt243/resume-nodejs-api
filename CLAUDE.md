@@ -64,6 +64,8 @@ SMTP_USER=... / SMTP_PASS=...
 MAIL_FROM=...                # From address
 APP_URL=...                  # frontend base URL for the emailed links; SMTP_HOST or APP_URL unset →
                               # dev logs the link, prod warns and sends nothing (never logs the token)
+AI_REWRITE_API_KEY=...       # optional; Anthropic API key — enables POST /api/v1/cv/rewrite (unset/blank → 503)
+AI_REWRITE_MODEL=...         # optional; model id for the rewrite (default claude-opus-5-5, services/aiRewrite.ts)
 ```
 
 ## Conventions

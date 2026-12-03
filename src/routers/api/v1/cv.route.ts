@@ -1,6 +1,6 @@
 /**
  * CV-wide utility endpoints that aren't a candidate CRUD section — the ATS
- * self-check, job-description tailoring and the export snapshot history. Mounted at `/api/v1/cv` behind `verifyToken`
+ * self-check, job-description tailoring, AI rewrite suggestions and the export snapshot history. Mounted at `/api/v1/cv` behind `verifyToken`
  * (see `routers/api/v1/index.ts`).
  *
  * @author Đạt Võ <votan.it@gmail.com>
@@ -12,6 +12,8 @@ const router = express.Router();
 
 import { fnAtsCheck } from '@/candidate_me/ats-check';
 import { fnCvTailor } from '@/candidate_me/cv-tailor';
+import { fnCvRewrite } from '@/candidate_me/cv-rewrite';
+import { aiRewriteLimiter } from '@/middlewares/rateLimit.middleware';
 import { fnGetCvVersion, fnListCvVersions } from '@/candidate_me/cv-versions';
 
 /**
@@ -152,6 +154,59 @@ router.post('/ats-check', asyncHandler(fnAtsCheck));
  *         description: Invalid body, or save mode with no matching entry (VALIDATION_ERROR)
  */
 router.post('/tailor', asyncHandler(fnCvTailor));
+
+/**
+ * @swagger
+ * /api/v1/cv/rewrite:
+ *   post:
+ *     tags: [CV]
+ *     summary: Up to 3 AI rewrite suggestions for the description of one own experience/project entry (suggestions only, nothing saved)
+ *     description: >
+ *       Off unless `AI_REWRITE_API_KEY` is set (503 otherwise). Only the
+ *       description, position and company/technology are sent to the LLM,
+ *       with emails, phone numbers and URLs replaced by `[redacted]`.
+ *       Limited to 20 requests per candidate per 24 h.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [section, id]
+ *             properties:
+ *               section: { type: string, enum: [experience, project] }
+ *               id: { type: string }
+ *               lang: { type: string, enum: [vi, en], description: 'Description language to rewrite; default the request language' }
+ *     responses:
+ *       200:
+ *         description: Suggestions
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: '#/components/schemas/ApiResponse'
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         section: { type: string }
+ *                         id: { type: string }
+ *                         lang: { type: string }
+ *                         original: { type: string }
+ *                         suggestions: { type: array, items: { type: string }, minItems: 1, maxItems: 3 }
+ *       400:
+ *         description: Invalid body, or the entry's description is empty in `lang` (VALIDATION_ERROR)
+ *       404:
+ *         description: Malformed, unknown, deleted or another candidate's entry (one answer for all)
+ *       429:
+ *         description: More than 20 requests in 24 h (RATE_LIMITED)
+ *       503:
+ *         description: Feature not enabled, or the LLM call failed (SERVICE_UNAVAILABLE)
+ */
+router.post('/rewrite', aiRewriteLimiter, asyncHandler(fnCvRewrite));
 
 /**
  * @swagger
