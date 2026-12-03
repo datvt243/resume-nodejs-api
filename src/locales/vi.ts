@@ -135,6 +135,11 @@ export default {
     statusTransitionInvalid: 'Không thể đổi sang trạng thái này: trạng thái chỉ được tiến lên, và accepted hoặc rejected là trạng thái cuối',
     getStatsSuccess: 'Lấy thống kê đơn ứng tuyển thành công',
   },
+  cvTailor: {
+    completed: 'Đã xếp hạng các mục CV theo mô tả công việc',
+    saved: 'Đã tạo hồ sơ CV phù hợp',
+    noMatchingEntries: 'Không có mục CV nào khớp từ khoá trong mô tả công việc này',
+  },
   profile: {
     entryNotFound: 'Một hoặc nhiều mục đã chọn không tồn tại, đã bị xoá hoặc không thuộc về bạn',
   },
@@ -248,6 +253,7 @@ export default {
     'objectId.base': '{{label}} phải là ObjectId hợp lệ',
   },
   fieldLabels: {
+    jobDescription: 'Mô tả công việc',
     experienceId: 'Kinh nghiệm làm việc',
     email: 'Email',
     password: 'Password',

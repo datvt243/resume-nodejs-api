@@ -1,6 +1,6 @@
 /**
- * CV-wide utility endpoints that aren't a candidate CRUD section — today
- * just the ATS self-check. Mounted at `/api/v1/cv` behind `verifyToken`
+ * CV-wide utility endpoints that aren't a candidate CRUD section — the ATS
+ * self-check and job-description tailoring. Mounted at `/api/v1/cv` behind `verifyToken`
  * (see `routers/api/v1/index.ts`).
  *
  * @author Đạt Võ <votan.it@gmail.com>
@@ -11,6 +11,7 @@ import { asyncHandler } from '@/utils/asyncHandler';
 const router = express.Router();
 
 import { fnAtsCheck } from '@/candidate_me/ats-check';
+import { fnCvTailor } from '@/candidate_me/cv-tailor';
 
 /**
  * @swagger
@@ -86,5 +87,69 @@ import { fnAtsCheck } from '@/candidate_me/ats-check';
  *                             coverage: { type: number }
  */
 router.post('/ats-check', asyncHandler(fnAtsCheck));
+
+/**
+ * @swagger
+ * /api/v1/cv/tailor:
+ *   post:
+ *     tags: [CV]
+ *     summary: Rank the caller's own CV entries against a job description, optionally saving the match as a CV profile
+ *     description: >
+ *       Ranks the caller's non-deleted education, experience, project and certificate entries by
+ *       keyword coverage of the job description (same dictionary matcher as ats-check); ties go to
+ *       the most recent startDate. `suggested` holds every entry with coverage > 0. With `save: true`
+ *       a new profile is created from the suggested ids plus every non-deleted award and reference
+ *       (201); if nothing matches it answers 400 at `jobDescription` and creates nothing.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [jobDescription]
+ *             properties:
+ *               jobDescription: { type: string, minLength: 1 }
+ *               save: { type: boolean, default: false }
+ *               name: { type: string, minLength: 1, maxLength: 100, description: 'Profile name in save mode; default `Tailored YYYY-MM-DD` (UTC)' }
+ *     responses:
+ *       200:
+ *         description: Ranking (suggest mode, nothing written)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: '#/components/schemas/ApiResponse'
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         keywords: { type: array, items: { type: string } }
+ *                         sections:
+ *                           type: object
+ *                           description: 'education, experience, project, certificate — each every entry ranked as { id, matched, coverage }'
+ *                           additionalProperties:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 id: { type: string }
+ *                                 matched: { type: array, items: { type: string } }
+ *                                 coverage: { type: number }
+ *                         suggested:
+ *                           type: object
+ *                           properties:
+ *                             educationIds: { type: array, items: { type: string } }
+ *                             experienceIds: { type: array, items: { type: string } }
+ *                             projectIds: { type: array, items: { type: string } }
+ *                             certificateIds: { type: array, items: { type: string } }
+ *       201:
+ *         description: Save mode — same data plus `profile`, the created CV profile
+ *       400:
+ *         description: Invalid body, or save mode with no matching entry (VALIDATION_ERROR)
+ */
+router.post('/tailor', asyncHandler(fnCvTailor));
 
 export default router;
