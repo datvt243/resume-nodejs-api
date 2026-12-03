@@ -59,6 +59,14 @@ export default {
       subject: 'Đến lúc theo dõi một đơn ứng tuyển',
       body: 'Đã đến lúc theo dõi đơn ứng tuyển vị trí {position} tại {company}.\n\nMở trang quản lý đơn ứng tuyển:\n{link}',
     },
+    visitDigest: {
+      subject: 'Lượt xem hồ sơ của bạn trong tuần',
+      body: 'Lượt xem hồ sơ tuần {week}: {thisWeek} (tuần trước: {lastWeek}).\n\nNguồn truy cập hàng đầu:\n{sources}\n\nQuốc gia hàng đầu:\n{countries}\n\nTheo hồ sơ CV:\n{profiles}\n\nXem thêm:\n{link}',
+      direct: 'truy cập trực tiếp',
+      unknown: 'không rõ',
+      defaultProfile: 'liên kết mặc định',
+      deleted: 'đã xoá',
+    },
   },
   validation: {
     hasErrors: 'Dữ liệu không hợp lệ',

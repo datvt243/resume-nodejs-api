@@ -20,7 +20,9 @@
     "test": "jest --passWithNoTests",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "migrate:localize-text": "ts-node -r tsconfig-paths/register src/scripts/migrate-localize-text-fields.ts"
+    "migrate:localize-text": "ts-node -r tsconfig-paths/register src/scripts/migrate-localize-text-fields.ts",
+    "digest:visits": "ts-node -r tsconfig-paths/register src/scripts/send-visit-digest.ts",
+    "digest:visits:prod": "NODE_ENV=production node dist/scripts/send-visit-digest.js"
   },
   "author": "DatVT",
   "license": "ISC",

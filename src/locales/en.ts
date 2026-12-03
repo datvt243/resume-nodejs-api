@@ -59,6 +59,14 @@ export default {
       subject: 'Time to follow up on a job application',
       body: 'It is time to follow up on your application for {position} at {company}.\n\nOpen your tracker:\n{link}',
     },
+    visitDigest: {
+      subject: 'Your profile visits this week',
+      body: 'Profile views in week {week}: {thisWeek} (previous week: {lastWeek}).\n\nTop sources:\n{sources}\n\nTop countries:\n{countries}\n\nBy CV profile:\n{profiles}\n\nSee more:\n{link}',
+      direct: 'direct',
+      unknown: 'unknown',
+      defaultProfile: 'default link',
+      deleted: 'deleted',
+    },
   },
   validation: {
     hasErrors: 'Validation has errors',

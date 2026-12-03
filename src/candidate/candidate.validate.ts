@@ -11,6 +11,7 @@ export const schemaCandidatePatch = getObject({
   _id: _id,
   candidateId,
   isPublic: _boolean,
+  visitDigestEmail: _boolean,
   slug,
   // sanitised again when used as a filename; rejecting these up front keeps the stored value honest
   cvFileName: Joi.string().trim().max(100).pattern(/^[^\\/"\r\n]*$/).allow('').label('Tên file CV'),

@@ -168,6 +168,14 @@ export const resolveVisitStatsQuery = (
   return bucketLabels(query).length > VISIT_STATS_MAX_BUCKETS ? null : query;
 };
 
+/** The last complete ISO week (Mon–Sun) in `tz` before `nowMs`, plus the week before it, as weekly stats queries. */
+export const lastCompleteIsoWeeks = (nowMs: number, tz: string = VISIT_STATS_DEFAULT_TZ) => {
+  const today = todayIn(tz, nowMs);
+  const monday = addDays(today, -((new Date(toUtcDay(today)).getUTCDay() + 6) % 7) - 7);
+  const week = (from: LocalDate): VisitStatsQuery => ({ interval: 'week', from, to: addDays(from, 6), tz });
+  return { label: bucketLabel(monday, 'week'), thisWeek: week(monday), lastWeek: week(addDays(monday, -7)) };
+};
+
 /**
  * `location` is written as "city, region, country" by geoip-lite (any
  * part may be missing), so the country is its last comma-separated

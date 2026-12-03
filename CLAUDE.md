@@ -29,6 +29,7 @@ npm start            # build + NODE_ENV=production node dist/server.js
 npm test             # jest --passWithNoTests
 npx jest <path>      # one test file
 npm run lint         # eslint . (lint:fix to autofix)
+npm run digest:visits:prod  # weekly visit digest email (Render cron, Mon morning; after build). digest:visits = dev
 
 npm run env:setup    # cp .env.example .env
 npm run env:dev      # cp .env.development .env

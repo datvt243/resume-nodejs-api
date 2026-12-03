@@ -206,3 +206,5 @@
 | `application-followup-stats` | SEALED | #509 — Application `statusHistory`, `followUpAt`/`followUpEmail` + 15-min reminder sweep, `GET /api/v1/application/stats`. Spec: `doctrine/features/job-applications.md` Behavior 6–10. Plan: `evidence/implementer/2026-12-03/application-followup-stats-plan.md` |
 
 | `cv-tailor` | SEALED | #510 — `POST /api/v1/cv/tailor`: rank own education/experience/project/certificate entries by JD keyword coverage, optional `save: true` creates a Profile. Spec: `doctrine/features/cv-tailor.md`. |
+
+| `visit-digest` | SEALED | #511 — opt-in weekly profile-visit digest email (`visitDigestEmail` toggle, `src/scripts/send-visit-digest.ts` for a Render cron, built on `handlerGetVisitStats`). Criteria: `doctrine/features/profile-visits.md` Behavior 6–10 + #511 acceptance rows. Plan: `evidence/implementer/2026-12-03/visit-digest-plan.md`. |

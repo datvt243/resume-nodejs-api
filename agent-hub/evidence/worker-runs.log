@@ -18,3 +18,5 @@
 2026-12-03T11:33:25Z role=verifier outcome=SEAL node=remove-v2-router rerun=none spawn=resumed hub_bytes_before=102180 hub_bytes_after=102142
 2026-12-03T11:53:37Z role=verifier outcome=SEAL node=application-followup-stats rerun=none spawn=fresh hub_bytes_before=102142 hub_bytes_after=102114
 2026-12-03T12:10:00Z role=verifier outcome=SEAL node=cv-tailor rerun=none spawn=fresh hub_bytes_before=102114 hub_bytes_after=102080
+2026-12-03T12:29:56Z role=verifier outcome=REOPEN node=visit-digest rerun=none spawn=fresh hub_bytes_before=102080 hub_bytes_after=  102427
+2026-12-03T12:31:07Z role=verifier outcome=SEAL node=visit-digest rerun=none spawn=resumed hub_bytes_before=102080 hub_bytes_after=  102048
