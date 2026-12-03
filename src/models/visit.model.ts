@@ -32,6 +32,8 @@ const schema = new Schema(
     referrer: { type: String, default: null },
     // CV profile the visitor was shown; only ever an id owned by candidateId, null = default link.
     profileId: { type: ObjectId, default: null, ref: 'profile' },
+    // Share link the visit came through; null = slug/email link without `share`.
+    shareLinkId: { type: ObjectId, default: null, ref: 'shareLink' },
   },
   { timestamps: true },
 );

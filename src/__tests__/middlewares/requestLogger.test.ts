@@ -35,4 +35,12 @@ describe('requestLogger middleware', () => {
     finish();
     expect(utils._log).toHaveBeenCalledWith(expect.stringContaining('GET /health 200'));
   });
+
+  it('redacts share and token query values, which grant access on their own', () => {
+    const { req, res, next, finish } = createMocks();
+    req.originalUrl = '/api/me/jane?lang=en&share=abc123&token=jwt.value';
+    requestLogger(req, res, next);
+    finish();
+    expect(utils._log).toHaveBeenCalledWith(expect.stringContaining('GET /api/me/jane?lang=en&share=[redacted]&token=[redacted] 200'));
+  });
 });

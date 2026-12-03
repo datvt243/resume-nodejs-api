@@ -55,3 +55,5 @@ export const candidateQuerySafe = new QuerySafe([
 ]);
 
 export const idQuerySafe = new QuerySafe(['_id', 'candidateId', 'email']);
+
+export const shareLinkQuerySafe = new QuerySafe(['token']);

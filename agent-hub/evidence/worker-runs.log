@@ -20,3 +20,4 @@
 2026-12-03T12:10:00Z role=verifier outcome=SEAL node=cv-tailor rerun=none spawn=fresh hub_bytes_before=102114 hub_bytes_after=102080
 2026-12-03T12:29:56Z role=verifier outcome=REOPEN node=visit-digest rerun=none spawn=fresh hub_bytes_before=102080 hub_bytes_after=  102427
 2026-12-03T12:31:07Z role=verifier outcome=SEAL node=visit-digest rerun=none spawn=resumed hub_bytes_before=102080 hub_bytes_after=  102048
+2026-12-03T18:19:09Z role=verifier outcome=SEAL node=profile-share-links rerun=none spawn=fresh hub_bytes_before=102048 hub_bytes_after=102002

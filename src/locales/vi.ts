@@ -151,6 +151,13 @@ export default {
   profile: {
     entryNotFound: 'Một hoặc nhiều mục đã chọn không tồn tại, đã bị xoá hoặc không thuộc về bạn',
   },
+  shareLink: {
+    profileNotFound: 'Không tìm thấy profile CV',
+    notFound: 'Không tìm thấy link chia sẻ',
+    created: 'Tạo link chia sẻ thành công',
+    listed: 'Lấy danh sách link chia sẻ thành công',
+    revoked: 'Thu hồi link chia sẻ thành công',
+  },
   project: {
     experienceNotFound: 'Kinh nghiệm làm việc đã chọn không tồn tại hoặc đã bị xoá',
   },
@@ -258,9 +265,15 @@ export default {
     'number.greater': 'Ngày kết thúc phải lớn hơn ngày bắt đầu',
     'object.base': '{{label}} phải là object',
     'array.base': '{{label}} phải là mảng',
+    'date.base': '{{label}} phải là ngày hợp lệ',
+    'date.format': '{{label}} phải theo định dạng ISO',
+    'date.greater': '{{label}} phải ở tương lai',
+    'date.max': '{{label}} quá xa trong tương lai',
     'objectId.base': '{{label}} phải là ObjectId hợp lệ',
   },
   fieldLabels: {
+    expiresAt: 'Ngày hết hạn',
+    label: 'Nhãn',
     jobDescription: 'Mô tả công việc',
     experienceId: 'Kinh nghiệm làm việc',
     email: 'Email',
