@@ -297,6 +297,21 @@ const options: swaggerJsdoc.Options = {
               description:
                 "CV profile sent with this application: one of the candidate's own non-deleted profiles (anything else → 400). null or '' unlinks; omit on update to keep the current link. Kept if the profile is deleted later.",
             },
+            statusHistory: {
+              type: 'array',
+              readOnly: true,
+              description: 'Server-owned, oldest first: create stores the initial status, each actual status change appends one entry; ignored if sent. Applications created before it existed have [].',
+              items: {
+                type: 'object',
+                properties: { status: { type: 'string', enum: ['applied', 'interview', 'offer', 'accepted', 'rejected'] }, at: { type: 'number', description: 'epoch ms' } },
+              },
+            },
+            followUpAt: { type: 'integer', minimum: 0, nullable: true, description: 'Follow-up date, epoch ms (same unit as appliedDate); null = none; omit on update to keep it. A past value is accepted but never triggers a reminder.' },
+            followUpEmail: {
+              type: 'boolean',
+              default: false,
+              description: "Opt-in: email the account address once when followUpAt comes due (checked every 15 minutes), unless the status is accepted or rejected.",
+            },
           },
         },
         Visit: {

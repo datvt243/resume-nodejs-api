@@ -11,7 +11,8 @@ import { createTransport } from 'nodemailer';
 import { logger } from '@/logger';
 import { t, DEFAULT_LANG } from '@/utils/i18n';
 
-export type AuthMailKind = 'resetPassword' | 'verifyEmail' | 'confirmEmailChange' | 'emailChanged';
+// applicationFollowUp isn't an auth email, but it shares the same link + SMTP fallback.
+export type AuthMailKind = 'resetPassword' | 'verifyEmail' | 'confirmEmailChange' | 'emailChanged' | 'applicationFollowUp';
 
 /**
  * Emails `<APP_URL><path>` to `to` as plain text, filling `{name}`

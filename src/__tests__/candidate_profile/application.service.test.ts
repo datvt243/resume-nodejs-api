@@ -38,8 +38,8 @@ const ownProfileId = '64b7f0c2a1b2c3d4e5f60799';
 const application = { _id: null, company: 'Acme', position: 'Dev', appliedDate: 1760000000000, status: 'applied', candidateId };
 const profileExists = jest.mocked(ProfileModel).exists;
 const applicationFindOne = jest.mocked(ApplicationModel).findOne;
-const mockCurrentStatus = (status: string | null) => {
-  const lean = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(status === null ? null : { status }) });
+const mockCurrentStatus = (status: string | null, extra: Record<string, unknown> = {}) => {
+  const lean = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(status === null ? null : { status, ...extra }) });
   applicationFindOne.mockReturnValue({ select: jest.fn().mockReturnValue({ lean }) } as never);
 };
 
@@ -81,7 +81,7 @@ describe('application.service profile link', () => {
     const result = await handlerCreate({ ...application, profileId: ownProfileId }, 'en');
 
     expect(profileExists).toHaveBeenCalledWith({ _id: ownProfileId, candidateId, deletedAt: null });
-    expect(mockCrudCreate).toHaveBeenCalledWith({ ...application, profileId: ownProfileId }, 'en');
+    expect(mockCrudCreate).toHaveBeenCalledWith(expect.objectContaining({ ...application, profileId: ownProfileId }), 'en');
     expect(result.success).toBe(true);
   });
 
@@ -234,5 +234,132 @@ describe('application.service status transitions', () => {
     await update({ status: 'applied' });
 
     expect(mockCrudUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('application.service status history', () => {
+  const _id = '64b7f0c2a1b2c3d4e5f607aa';
+  const update = (item: Record<string, unknown>) => handlerUpdate({ item: { _id, candidateId, ...item }, userID: candidateId, lang: 'en' });
+  const updatedItem = (call = 0) => (mockCrudUpdate.mock.calls[call]?.[0] as { item: Record<string, unknown> }).item;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCrudCreate.mockResolvedValue({ success: true, data: [] });
+    mockCrudUpdate.mockResolvedValue({ success: true, data: {} });
+  });
+
+  it('create seeds one entry with the created status', async () => {
+    await handlerCreate({ ...application, status: 'interview' }, 'en');
+
+    const stored = mockCrudCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(stored['statusHistory']).toEqual([{ status: 'interview', at: expect.any(Number) }]);
+  });
+
+  it('applied → interview → offer appends exactly one entry per change, in order', async () => {
+    mockCurrentStatus('applied', { statusHistory: [{ status: 'applied', at: 1 }] });
+    await update({ status: 'interview' });
+    const afterInterview = updatedItem(0)['statusHistory'] as { status: string; at: number }[];
+
+    mockCurrentStatus('interview', { statusHistory: afterInterview });
+    await update({ status: 'offer' });
+    const afterOffer = updatedItem(1)['statusHistory'] as { status: string; at: number }[];
+
+    expect(afterOffer.map((e) => e.status)).toEqual(['applied', 'interview', 'offer']);
+    expect(afterOffer[1]?.at).toBeGreaterThanOrEqual(1);
+    expect(afterOffer[2]?.at).toBeGreaterThanOrEqual(afterOffer[1]?.at ?? Infinity);
+  });
+
+  it('a legacy row with no history starts its list at the first change', async () => {
+    mockCurrentStatus('applied');
+    await update({ status: 'offer' });
+
+    expect(updatedItem()['statusHistory']).toEqual([{ status: 'offer', at: expect.any(Number) }]);
+  });
+
+  it('a same-status save and an update without status append nothing', async () => {
+    mockCurrentStatus('applied', { statusHistory: [{ status: 'applied', at: 1 }] });
+    await update({ status: 'applied' });
+    await update({ note: 'x' });
+
+    expect(updatedItem(0)).not.toHaveProperty('statusHistory');
+    expect(updatedItem(1)).not.toHaveProperty('statusHistory');
+  });
+
+  it('a rejected transition writes nothing', async () => {
+    mockCurrentStatus('offer', { statusHistory: [{ status: 'offer', at: 1 }] });
+
+    await expect(update({ status: 'applied' })).rejects.toMatchObject({ statusCode: 400 });
+    expect(mockCrudUpdate).not.toHaveBeenCalled();
+  });
+
+  it('strips a client-sent statusHistory and reminder marker', () => {
+    const { value, error } = schemaApplication.validate({ ...application, statusHistory: [{ status: 'accepted', at: 0 }], followUpReminderSentAt: 5 });
+
+    expect(error).toBeUndefined();
+    expect(value).not.toHaveProperty('statusHistory');
+    expect(value).not.toHaveProperty('followUpReminderSentAt');
+  });
+});
+
+describe('schemaApplication follow-up fields', () => {
+  it.each([{ followUpAt: 1760000000000 }, { followUpAt: null }, { followUpEmail: true }, { followUpEmail: false }])('accepts %p', (fields) => {
+    expect(schemaApplication.validate({ ...application, ...fields }).error).toBeUndefined();
+  });
+
+  it.each([
+    ['followUpAt', 'tomorrow'],
+    ['followUpAt', -1],
+    ['followUpAt', 1.5],
+    ['followUpEmail', 'yes'],
+  ])('POST /application/create rejects %s=%p with 400 and the field in details', async (field, bad) => {
+    const json = jest.fn();
+    const res = { status: jest.fn().mockReturnValue({ json }) };
+    await fnCreate({ body: { ...application, [field]: bad }, lang: 'en' } as never, res as never, jest.fn());
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.objectContaining({ details: [expect.objectContaining({ field })] }) }));
+  });
+});
+
+describe('application.service follow-up reminder marker', () => {
+  const _id = '64b7f0c2a1b2c3d4e5f607aa';
+  const future = Date.now() + 86_400_000;
+  const update = (item: Record<string, unknown>) => handlerUpdate({ item: { _id, candidateId, status: 'applied', ...item }, userID: candidateId, lang: 'en' });
+  const updatedItem = () => (mockCrudUpdate.mock.calls[0]?.[0] as { item: Record<string, unknown> }).item;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCrudCreate.mockResolvedValue({ success: true, data: [] });
+    mockCrudUpdate.mockResolvedValue({ success: true, data: {} });
+  });
+
+  it('create with a future followUpAt leaves the marker unset; a past one marks it sent', async () => {
+    await handlerCreate({ ...application, followUpAt: future }, 'en');
+    await handlerCreate({ ...application, followUpAt: 1 }, 'en');
+
+    const [first, second] = mockCrudCreate.mock.calls.map(([item]) => item as Record<string, unknown>);
+    expect(first?.['followUpReminderSentAt']).toBeNull();
+    expect(second?.['followUpReminderSentAt']).toEqual(expect.any(Number));
+  });
+
+  it('re-sending the stored followUpAt keeps the marker', async () => {
+    mockCurrentStatus('applied', { followUpAt: future });
+    await update({ followUpAt: future });
+
+    expect(updatedItem()).not.toHaveProperty('followUpReminderSentAt');
+  });
+
+  it('changing followUpAt to a future value clears the marker', async () => {
+    mockCurrentStatus('applied', { followUpAt: 1 });
+    await update({ followUpAt: future });
+
+    expect(updatedItem()['followUpReminderSentAt']).toBeNull();
+  });
+
+  it('changing followUpAt to a past value marks it sent', async () => {
+    mockCurrentStatus('applied', { followUpAt: future });
+    await update({ followUpAt: 2 });
+
+    expect(updatedItem()['followUpReminderSentAt']).toEqual(expect.any(Number));
   });
 });

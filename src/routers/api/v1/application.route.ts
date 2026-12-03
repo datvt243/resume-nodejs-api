@@ -7,7 +7,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import { asyncHandler } from '@/utils/asyncHandler';
 import { Collections } from '@/types/base.type';
 import { baseDelete, baseGetAll, baseRestore } from '@/candidate_profile/BaseController';
-import { fnCreate, fnUpdate } from '@/candidate_profile/application/application.controller';
+import { fnCreate, fnGetStats, fnUpdate } from '@/candidate_profile/application/application.controller';
 
 const router = express.Router();
 
@@ -46,6 +46,69 @@ router.get(
   },
   asyncHandler(baseGetAll),
 );
+
+/**
+ * @swagger
+ * /api/v1/application/stats:
+ *   get:
+ *     tags: [Application]
+ *     summary: Own application stats — counts per current status and the applied → interview → offer → accepted funnel
+ *     description: All-time, non-deleted applications of the authenticated candidate only; query params are ignored. A funnel stage counts every application that ever reached it (status history or current status; skipped stages count as reached, a later rejection keeps the stages before it).
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Stats object (no `meta`).
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: '#/components/schemas/ApiResponse'
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: object
+ *                       properties:
+ *                         total:
+ *                           type: integer
+ *                         byStatus:
+ *                           type: array
+ *                           description: One zero-filled row per status, in enum order; counts sum to `total`.
+ *                           items:
+ *                             type: object
+ *                             properties:
+ *                               status:
+ *                                 type: string
+ *                                 enum: [applied, interview, offer, accepted, rejected]
+ *                               count:
+ *                                 type: integer
+ *                         funnel:
+ *                           type: array
+ *                           description: Exactly 4 rows (applied, interview, offer, accepted).
+ *                           items:
+ *                             type: object
+ *                             properties:
+ *                               stage:
+ *                                 type: string
+ *                                 enum: [applied, interview, offer, accepted]
+ *                               count:
+ *                                 type: integer
+ *                               rate:
+ *                                 type: number
+ *                                 nullable: true
+ *                                 description: count ÷ previous stage's count (the applied row ÷ itself), 0–1 rounded to 4 decimals; null when dividing by 0.
+ *                               rateFromApplied:
+ *                                 type: number
+ *                                 nullable: true
+ *                                 description: count ÷ the applied count, 0–1 rounded to 4 decimals; null when dividing by 0.
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get('/stats', asyncHandler(fnGetStats));
 
 /**
  * @swagger
