@@ -59,6 +59,7 @@ const modelObject: { [key: string]: Model<CrudDocument> } = {
   awards: MODELS.Award as unknown as Model<CrudDocument>,
   applications: MODELS.Application as unknown as Model<CrudDocument>,
   profiles: MODELS.Profile as unknown as Model<CrudDocument>,
+  coverLetters: MODELS.CoverLetter as unknown as Model<CrudDocument>,
 };
 
 export const baseGetAll = async (req: Request, res: Response, next: NextFunction) => {

@@ -31,4 +31,5 @@ export enum Collections {
   AWARD = 'awards',
   APPLICATION = 'applications',
   PROFILE = 'profiles',
+  COVER_LETTER = 'coverLetters',
 }

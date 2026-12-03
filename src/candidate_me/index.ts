@@ -17,6 +17,8 @@ import { createCVDocx } from '@/services/createDocx';
 import { byManualOrder, MANUALLY_ORDERED_COLLECTIONS } from '@/services';
 import * as MODEL from '@/models';
 import { canViewPublicly, findActiveShareLink } from '@/candidate_profile/profile/shareLink.service';
+import { handlerGetExport as handlerGetCoverLetterExport } from '@/candidate_profile/cover_letter/coverLetter.service';
+import { createCoverLetterExport } from '@/services/createCoverLetter';
 
 // One error for unknown and private profiles, so a private profile can't be told apart from a missing one.
 export const profileNotFound = (lang: string | undefined) => new NotFoundError(t('publicProfile.notFound', lang));
@@ -374,6 +376,18 @@ export const fnExportPDF = async (req: Request, res: Response, next: NextFunctio
 
   try {
     const lang = req.query['lang'] === 'en' ? 'en' : 'vi';
+
+    // ?coverLetter=<id> exports that letter alone; `template`/`profile` don't apply to it.
+    if (req.query['coverLetter'] !== undefined) {
+      const letter = await handlerGetCoverLetterExport({ candidate: find, id: req.query['coverLetter'], lang });
+      if (req.query['format'] === 'json') {
+        formatReturn(res, { success: true, message: t('coverLetter.exportSuccess', lang), data: letter });
+        return;
+      }
+      await createCoverLetterExport({ data: letter, res, lang, format: req.query['format'] === 'docx' ? 'docx' : 'pdf' });
+      return;
+    }
+
     const profileId = typeof req.query['profile'] === 'string' ? req.query['profile'] : undefined;
     const { success, message, data } = await handlerGetAboutMe({ identifier: email, lang, profileId });
 

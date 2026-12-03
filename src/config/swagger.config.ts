@@ -277,6 +277,26 @@ const options: swaggerJsdoc.Options = {
             position: { type: 'string' },
           },
         },
+        CoverLetter: {
+          type: 'object',
+          required: ['_id', 'title', 'body'],
+          properties: {
+            _id: { type: 'string', nullable: true, description: 'null on create; the entry id on update.' },
+            candidateId: { type: 'string', description: 'Ignored — always the authenticated candidate.' },
+            title: { type: 'string', minLength: 1, maxLength: 100, description: 'List label only; not shown in the exported letter.' },
+            body: {
+              type: 'object',
+              description: 'Letter text per language, ≤ 5000 chars each; at least one must have non-whitespace text (else 400 at `body`).',
+              properties: { vi: { type: 'string', maxLength: 5000 }, en: { type: 'string', maxLength: 5000 } },
+            },
+            applicationId: {
+              type: 'string',
+              nullable: true,
+              description: "One of the caller's own non-deleted applications (else 400 at `applicationId`); null or '' unlinks; omitted on update keeps the link.",
+            },
+            deletedAt: { type: 'number', nullable: true },
+          },
+        },
         Application: {
           type: 'object',
           properties: {

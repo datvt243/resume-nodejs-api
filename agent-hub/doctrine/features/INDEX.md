@@ -27,6 +27,7 @@
 | Expiring, revocable share links | profile-share-links.md | verified | public / `src/routers/api/v1/profile.route.ts`, `src/candidate_me/index.ts`, `src/candidate_me/public-pdf.ts`, `src/models/visit.model.ts` | #512 |
 | Startup configuration (environment variables) | startup-config-env.md | draft | config / `src/config/process.config.ts`, `src/config/proxy.config.ts`, `src/database/mongo.db.ts`, `src/server.ts` | #458 |
 | Account settings: change password and change email | account-settings.md | verified — verified by `evidence/verifier/2026-11-20/account-settings-seal.md` | auth / `src/auth/auth.service.ts`, `src/auth/auth.validate.ts`, `src/routers/api/v1/auth.route.ts`, `src/utils/sessionRevocation.ts`, `src/services/mail.ts` | #412 |
+| Cover letters linked to applications | cover-letter.md | verified — verified by evidence/verifier/2026-12-04/cover-letter-seal.md | cv sections / `src/candidate_profile/BaseService.ts`, `src/candidate_profile/application/application.service.ts`, `src/candidate_me/index.ts`, `src/services/createPDF.ts`, `src/services/createDocx.ts` | #513 |
 
 ## Doc format — `doctrine/features/<slug>.md`
 ~~~markdown

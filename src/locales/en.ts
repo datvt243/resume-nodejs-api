@@ -143,6 +143,13 @@ export default {
     statusTransitionInvalid: 'This status change is not allowed: a status can only move forward, and accepted or rejected is final',
     getStatsSuccess: 'Application stats retrieved',
   },
+  coverLetter: {
+    applicationNotFound: 'The selected application does not exist or has been deleted',
+    invalidId: 'Invalid cover letter ID',
+    notFound: 'Cover letter not found',
+    exportSuccess: 'Cover letter loaded',
+    documentTitle: 'Cover Letter',
+  },
   cvTailor: {
     completed: 'CV entries ranked against the job description',
     saved: 'Tailored CV profile created',
@@ -323,5 +330,8 @@ export default {
     status: 'Status',
     note: 'Note',
     jobLink: 'Job link',
+    title: 'Title',
+    body: 'Letter content',
+    applicationId: 'Application',
   },
 };

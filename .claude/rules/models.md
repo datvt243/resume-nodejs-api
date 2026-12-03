@@ -11,7 +11,7 @@ Moved verbatim from root `CLAUDE.md`.
 
 ## Models
 
-All models use Mongoose with `timestamps: true` and `candidateId` foreign key (except Candidate). Every CV-section model plus `Application` and `Profile` carries a nullable `deletedAt: Number` for soft-delete/restore (`Visit` and `ShareLink` do not).
+All models use Mongoose with `timestamps: true` and `candidateId` foreign key (except Candidate). Every CV-section model plus `Application`, `Profile` and `CoverLetter` carries a nullable `deletedAt: Number` for soft-delete/restore (`Visit` and `ShareLink` do not).
 
 | Model | Key Fields |
 |---|---|
@@ -24,6 +24,7 @@ All models use Mongoose with `timestamps: true` and `candidateId` foreign key (e
 | Award | candidateId, name, organization, issueDate, link, images[], description |
 | Reference | candidateId, fullName, phone, company, position |
 | Application | candidateId, company, position, appliedDate, status (`applied`\|`interview`\|`offer`\|`accepted`\|`rejected`; update may only move forward — `accepted` only from `offer`, `accepted`/`rejected` final, else 400), note, jobLink, profileId (CV profile sent; must be the candidate's own non-deleted profile on create/update, else 400; `null`/`''` unlinks; kept if the profile is deleted later), statusHistory (`[{ status, at }]`, server-owned), followUpAt (epoch ms or null), followUpEmail (default false), followUpReminderSentAt (server-owned reminder marker) |
+| CoverLetter | candidateId, title (list label only), body (`localizedTextSchema`), applicationId (ref application; own non-deleted on create/update, else 400; `null`/`''` unlinks; kept if the application is deleted later), deletedAt |
 | Profile | candidateId, name, educationIds[], experienceIds[], projectIds[], certificateIds[], awardIds[], referenceIds[] |
 | ShareLink | candidateId, profileId, token (64 hex, unique, stored raw), label (nullable), expiresAt, viewCount, revokedAt (nullable; revoke never deletes) |
 | Visit | candidateId, ip, location, referrer (hostname only, nullable), profileId (owned profile, nullable), shareLinkId (share link used, nullable) (no `_id` override — see comment in `visit.model.ts` on why) |
