@@ -10,7 +10,7 @@
 
 | Feature | Doc | Status | Area / anchors | Issues |
 |---|---|---|---|---|
-| Register, login and email verification | auth-register-login.md | verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/auth-register-login-spec.md`; #461 additions draft | auth / `src/auth/`, `src/routers/api/v1/auth.route.ts`, `src/routers/api/v2/auth.route.ts` | #385, #387, #389, #390, #461 |
+| Register, login and email verification | auth-register-login.md | verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/auth-register-login-spec.md`; #461 additions draft | auth / `src/auth/`, `src/routers/api/v1/auth.route.ts` | #385, #387, #389, #390, #461, #508 |
 | Session tokens: refresh, logout, logout-all | auth-session-tokens.md | verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/auth-session-tokens-spec.md` | auth / `src/middlewares/verifyToken.middleware.ts`, `src/utils/tokenBlacklist.ts`, `src/utils/sessionRevocation.ts`, `src/utils/csrf.ts` | #391, #392 |
 | Password reset | auth-password-reset.md | verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/auth-password-reset-spec.md`; #461 additions draft | auth / `src/auth/auth.service.ts`, `src/utils/passwordReset.ts` | #385, #387, #393, #461 |
 | Candidate account | candidate-account.md | verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/candidate-account-spec.md` | candidate / `src/candidate/candidate.service.ts`, `src/routers/api/v1/candidate.route.ts` | #380, #394, #395 |

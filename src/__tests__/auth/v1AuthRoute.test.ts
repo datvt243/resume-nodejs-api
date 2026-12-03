@@ -1,5 +1,4 @@
 import v1AuthRouter from '@/routers/api/v1/auth.route';
-import v2AuthRouter from '@/routers/api/v2/auth.route';
 import { authLimiter } from '@/middlewares/rateLimit.middleware';
 
 describe('v1 auth route wiring', () => {
@@ -16,10 +15,6 @@ describe('auth limiter wiring (issue #387)', () => {
 
   it.each(['/login', '/register', '/forgot-password', '/reset-password', '/change-password', '/change-email'])('v1 %s runs the shared authLimiter first', (path) => {
     expect(handlersOf(v1AuthRouter, path)[0]).toBe(authLimiter);
-  });
-
-  it.each(['/login', '/register'])('v2 %s runs the same authLimiter instance (one bucket across v1 and v2)', (path) => {
-    expect(handlersOf(v2AuthRouter, path)[0]).toBe(authLimiter);
   });
 
   it.each(['/logout', '/logout-all', '/refresh', '/verify-email', '/confirm-email-change'])('v1 %s stays on the global limit only', (path) => {

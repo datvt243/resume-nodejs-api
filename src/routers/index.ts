@@ -12,10 +12,8 @@ import { fnGetAboutMe, fnRecordVisit } from '@/candidate_me';
 import { fnSearchPublicProfiles } from '@/candidate_me/search';
 import { fnDownloadPublicPdf } from '@/candidate_me/public-pdf';
 import routerAPI from './api/v1/index';
-import routerAPIV2 from './api/v2/index';
 
 router.use('/api/v1', routerAPI);
-router.use('/api/v2', routerAPIV2);
 
 /**
  * @swagger

@@ -14,3 +14,5 @@
 2026-11-30T13:16:07Z role=verifier outcome=SEAL node=register-model-validation rerun=none spawn=fresh hub_bytes_before=101117 hub_bytes_after=101396
 2026-11-30T13:44:16Z role=verifier outcome=REOPEN node=public-upload-images rerun=none spawn=fresh hub_bytes_before=101396 hub_bytes_after=102738
 2026-11-30T13:45:01Z role=verifier outcome=SEAL node=public-upload-images rerun=none spawn=resumed hub_bytes_before=101396 hub_bytes_after=102180
+2026-12-03T11:32:05Z role=verifier outcome=REOPEN node=remove-v2-router rerun=none spawn=fresh hub_bytes_before=102180 hub_bytes_after=102760
+2026-12-03T11:33:25Z role=verifier outcome=SEAL node=remove-v2-router rerun=none spawn=resumed hub_bytes_before=102180 hub_bytes_after=102142

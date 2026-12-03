@@ -2,9 +2,9 @@
 
 - Status: verified — confirmed by operator 2026-11-07, see `evidence/analyst/2026-11-07/auth-register-login-spec.md` (rules 1–9); rules 10–11 draft for #461
 - Source: backfill from code
-- Last verified: c2e21bc
-- Issues: #385, #387, #389, #390, #461
-- Anchors: `src/routers/api/v1/auth.route.ts`, `src/routers/api/v2/auth.route.ts`, `src/auth/auth.controller.ts`, `src/auth/auth.service.ts`, `src/auth/auth.validate.ts`, `src/utils/emailVerification.ts`, `src/utils/slug.ts`, `src/utils/authCookies.ts`
+- Last verified: 45bb480
+- Issues: #385, #387, #389, #390, #461, #508
+- Anchors: `src/routers/api/v1/auth.route.ts`, `src/auth/auth.controller.ts`, `src/auth/auth.service.ts`, `src/auth/auth.validate.ts`, `src/utils/emailVerification.ts`, `src/utils/slug.ts`, `src/utils/authCookies.ts`
 
 ## Goal
 A candidate creates an account with email + password, signs in to get
@@ -39,10 +39,9 @@ API tokens, and can confirm their email address.
 7. `GET /api/v1/auth/verify-email?token=<t>`: valid unused token → 200
    and `emailVerified=true`; missing/expired/used token → 400.
    Verification never blocks login or any other route.
-8. `/api/v2/auth/register` and `/api/v2/auth/login` are aliases: they
-   call the same controller functions as v1 (only POST; v2 has no other
-   auth routes).
-9. Register and login (v1 and v2, one shared bucket per client IP) allow
+8. There is no `/api/v2` — any `/api/v2/*` request → 404
+   `ROUTE_NOT_FOUND` (WIP v2 alias router removed, #508).
+9. Register and login (one shared bucket per client IP) allow
    10 requests per 15 minutes; the 11th → 429 `RATE_LIMITED`. Other auth
    routes (`/refresh`, `/logout`, `/logout-all`, `/verify-email`) only have
    the global limit.
@@ -60,7 +59,7 @@ API tokens, and can confirm their email address.
 ## Acceptance criteria
 - `npx jest src/__tests__/auth/auth.controller.test.ts` passes.
 - `npx jest src/__tests__/auth/auth.service.test.ts` passes.
-- `npx jest src/__tests__/auth/v2AuthRoute.test.ts` passes (v2 = same handlers as v1).
+- `npx jest src/__tests__/middlewares/asyncErrors.test.ts` passes (`/api/v2/*` → 404 `ROUTE_NOT_FOUND`).
 - Register twice with the same email → second response is HTTP 409.
 - `npx jest src/__tests__/auth/auth.validate.test.ts` passes (login accepts a short legacy password; register still rejects it).
 - Login with a wrong password and with an unknown email → both HTTP 401, identical `error.message`.
@@ -103,3 +102,4 @@ API tokens, and can confirm their email address.
 | 2026-11-08 | Behavior 5: login password = non-empty string ≤ 128, strength rules on register/reset only | operator answer #390 | login-password-any-length |
 | 2026-11-19 | Rules 10–11 + criteria + Q8: email the verification link, never log the token in prod (draft) | #461 | - |
 | 2026-11-19 | Operator answered Q8 (frontend link); rule 11 made concrete; send failure keeps 201 | #461 round 2 | - |
+| 2026-12-03 | Behavior 8: v2 alias router removed (`/api/v2/*` → 404); Behavior 9 + criteria drop v2 | operator chose remove, #508 | remove-v2-router |
