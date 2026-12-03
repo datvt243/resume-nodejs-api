@@ -151,6 +151,12 @@ export default {
     exportSuccess: 'Lấy thư xin việc thành công',
     documentTitle: 'Thư xin việc',
   },
+  cvRewrite: {
+    disabled: 'Tính năng viết lại bằng AI chưa được bật',
+    completed: 'Đã tạo gợi ý viết lại',
+    notFound: 'Không tìm thấy mục',
+    emptyDescription: 'Mục này chưa có mô tả bằng ngôn ngữ này',
+  },
   cvTailor: {
     completed: 'Đã xếp hạng các mục CV theo mô tả công việc',
     saved: 'Đã tạo hồ sơ CV phù hợp',

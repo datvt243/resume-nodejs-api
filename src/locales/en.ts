@@ -151,6 +151,12 @@ export default {
     exportSuccess: 'Cover letter loaded',
     documentTitle: 'Cover Letter',
   },
+  cvRewrite: {
+    disabled: 'AI rewrite is not enabled',
+    completed: 'Rewrite suggestions generated',
+    notFound: 'Entry not found',
+    emptyDescription: 'The entry has no description in this language',
+  },
   cvTailor: {
     completed: 'CV entries ranked against the job description',
     saved: 'Tailored CV profile created',

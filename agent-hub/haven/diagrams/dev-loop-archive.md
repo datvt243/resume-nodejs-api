@@ -214,3 +214,5 @@
 | `cover-letter` | SEALED | #513 — new `cover_letter` CV section (CRUD at `/api/v1/cover-letter`, `applicationId` ownership-checked) + letter-only export via `download-pdf?coverLetter=<id>` (pdf/docx/json). Spec: `doctrine/features/cover-letter.md`. |
 
 | `cv-snapshots` | SEALED | #514 — snapshot history of exported CVs. Acceptance: doctrine/features/cv-snapshots.md `## Acceptance criteria` (pointer + copy). Plan: evidence/implementer/2026-12-04/cv-snapshots-plan.md |
+
+| `cv-ai-rewrite` | SEALED | #515 — `POST /api/v1/cv/rewrite`: LLM rewrite suggestions for an experience/project description, env-flagged (`AI_REWRITE_API_KEY`), per-candidate limit, contact info redacted. Spec: `doctrine/features/cv-ai-rewrite.md`. Plan: `evidence/implementer/2026-12-04/cv-ai-rewrite-plan.md` |

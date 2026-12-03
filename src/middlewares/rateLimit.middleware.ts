@@ -11,6 +11,8 @@ type RateLimitOptions = {
   max?: number;
   keyPrefix?: string;
   skipPaths?: string[];
+  // Key on the user only (not user + IP), so one candidate shares a bucket across every IP.
+  perUser?: boolean;
 };
 
 import { logger } from '@/logger';
@@ -56,6 +58,7 @@ export const createRateLimiter = (opts: RateLimitOptions = {}): RequestHandler =
   const max = opts.max ?? DEFAULT_MAX;
   const prefix = opts.keyPrefix ?? 'rl';
   const skipPaths = opts.skipPaths ?? [];
+  const perUser = opts.perUser ?? false;
 
   return async (req: Request, res: Response, next: NextFunction) => {
     if (skipPaths.some((path) => req.path === path || req.path.startsWith(path + '/'))) {
@@ -67,13 +70,10 @@ export const createRateLimiter = (opts: RateLimitOptions = {}): RequestHandler =
     // the wrong key would silently fall back to 'anon' and make rate limiting IP-only.
     const userId = req.user?._id || 'anon';
     const now = Date.now();
+    const key = perUser ? `${prefix}:${userId}` : `${prefix}:${userId}:${ip}`;
 
-    if (isRedisAvailable()) {
-      const client = getRedisClient();
-      if (!client) return next();
-
-      const key = `${prefix}:${userId}:${ip}`;
-
+    const client = isRedisAvailable() ? getRedisClient() : null;
+    if (client) {
       try {
         const withRetry = async <T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> => {
           let lastError: unknown = new Error('withRetry: exhausted retries without a successful attempt');
@@ -100,6 +100,8 @@ export const createRateLimiter = (opts: RateLimitOptions = {}): RequestHandler =
         res.setHeader('X-RateLimit-Remaining', String(remaining));
 
         if (current > max) {
+          // A pExpire lost after the first incr would otherwise block this key forever.
+          if ((await withRetry(() => client.pTTL(key))) === -1) await withRetry(() => client.pExpire(key, windowMs));
           logger.warn(`[RateLimit] Blocked ${ip} (${userId}) on ${req.path} - quota exceeded`);
           res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
           return sendError(res, new AppError({ message: t('errors.rateLimited', req.lang), errorCode: ErrorCode.RATE_LIMITED }), req.lang);
@@ -107,13 +109,11 @@ export const createRateLimiter = (opts: RateLimitOptions = {}): RequestHandler =
 
         return next();
       } catch (err) {
-        logger.error('[RateLimit] Redis error after retries', { err: (err as Error).message, stack: (err as Error).stack });
-        return next();
+        logger.error('[RateLimit] Redis error after retries, using the in-memory store', { err: (err as Error).message, stack: (err as Error).stack });
       }
     }
 
-    // In-memory fallback
-    const key = `${prefix}:${userId}:${ip}`;
+    // In-memory store: no Redis, or Redis failed for this request
     const entry = memStore.get(key) || { count: 0, reset: now + windowMs };
     if (now > entry.reset) {
       entry.count = 1;
@@ -143,4 +143,7 @@ const rateLimitMiddleware = createRateLimiter();
 // Credential routes only (login/register/password reset, one shared bucket): stricter than the global limit, so it actually binds.
 const authLimiter = createRateLimiter({ max: 10, windowMs: 15 * 60 * 1000, keyPrefix: 'auth-rl' });
 
-export { memStore, rateLimitMiddleware, authLimiter };
+// POST /cv/rewrite: each call costs an LLM request, so cap it per candidate per day.
+const aiRewriteLimiter = createRateLimiter({ max: 20, windowMs: 24 * 60 * 60 * 1000, keyPrefix: 'ai-rewrite-rl', perUser: true });
+
+export { memStore, rateLimitMiddleware, authLimiter, aiRewriteLimiter };
