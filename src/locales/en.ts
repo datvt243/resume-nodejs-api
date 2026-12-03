@@ -135,6 +135,11 @@ export default {
     statusTransitionInvalid: 'This status change is not allowed: a status can only move forward, and accepted or rejected is final',
     getStatsSuccess: 'Application stats retrieved',
   },
+  cvTailor: {
+    completed: 'CV entries ranked against the job description',
+    saved: 'Tailored CV profile created',
+    noMatchingEntries: 'No CV entry matches a keyword in this job description',
+  },
   profile: {
     entryNotFound: 'One or more selected entries do not exist, have been deleted, or are not yours',
   },
@@ -248,6 +253,7 @@ export default {
     'objectId.base': '{{label}} must be a valid ObjectId',
   },
   fieldLabels: {
+    jobDescription: 'Job description',
     experienceId: 'Work experience',
     email: 'Email',
     password: 'Password',
