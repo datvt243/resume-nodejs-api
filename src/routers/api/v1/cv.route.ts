@@ -1,6 +1,6 @@
 /**
  * CV-wide utility endpoints that aren't a candidate CRUD section — the ATS
- * self-check and job-description tailoring. Mounted at `/api/v1/cv` behind `verifyToken`
+ * self-check, job-description tailoring and the export snapshot history. Mounted at `/api/v1/cv` behind `verifyToken`
  * (see `routers/api/v1/index.ts`).
  *
  * @author Đạt Võ <votan.it@gmail.com>
@@ -12,6 +12,7 @@ const router = express.Router();
 
 import { fnAtsCheck } from '@/candidate_me/ats-check';
 import { fnCvTailor } from '@/candidate_me/cv-tailor';
+import { fnGetCvVersion, fnListCvVersions } from '@/candidate_me/cv-versions';
 
 /**
  * @swagger
@@ -151,5 +152,75 @@ router.post('/ats-check', asyncHandler(fnAtsCheck));
  *         description: Invalid body, or save mode with no matching entry (VALIDATION_ERROR)
  */
 router.post('/tailor', asyncHandler(fnCvTailor));
+
+/**
+ * @swagger
+ * /api/v1/cv/versions:
+ *   get:
+ *     tags: [CV]
+ *     summary: List the caller's CV snapshots (one per PDF/DOCX export of `GET /api/v1/download-pdf`), newest first
+ *     description: >
+ *       Items carry metadata only (no `data`). At most 50 snapshots are kept,
+ *       oldest evicted first; snapshots referenced by a non-deleted application
+ *       are never evicted and not counted.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+ *     responses:
+ *       200:
+ *         description: Snapshots + `meta` ({ page, limit, total, totalPages })
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: '#/components/schemas/ApiResponse'
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       type: array
+ *                       items:
+ *                         $ref: '#/components/schemas/CvSnapshot'
+ *       401:
+ *         description: Not authenticated
+ */
+router.get('/versions', asyncHandler(fnListCvVersions));
+
+/**
+ * @swagger
+ * /api/v1/cv/versions/{id}:
+ *   get:
+ *     tags: [CV]
+ *     summary: One of the caller's CV snapshots, including the frozen CV `data`
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: The snapshot
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - $ref: '#/components/schemas/ApiResponse'
+ *                 - type: object
+ *                   properties:
+ *                     data:
+ *                       $ref: '#/components/schemas/CvSnapshot'
+ *       401:
+ *         description: Not authenticated
+ *       404:
+ *         description: Malformed, unknown or another candidate's id (one answer for all)
+ */
+router.get('/versions/:id', asyncHandler(fnGetCvVersion));
 
 export default router;

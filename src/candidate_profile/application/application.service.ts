@@ -4,12 +4,12 @@
  */
 
 import ApplicationModel, { APPLICATION_STATUSES } from '@/models/application.model';
-import { Candidate } from '@/models';
+import { Candidate, CvSnapshot } from '@/models';
 import ProfileModel from '@/models/profile.model';
 import { createCrudService } from '@/candidate_profile/BaseService';
 import { idQuerySafe } from '@/utils/querySafe';
 import { t, DEFAULT_LANG } from '@/utils/i18n';
-import { AuthenticationError, BadRequestError } from '@/errors';
+import { AuthenticationError, BadRequestError, ValidationError } from '@/errors';
 import { withDBTimeout } from '@/utils/timeout';
 import { sendAuthLinkEmail } from '@/services/mail';
 import { logger } from '@/logger';
@@ -39,6 +39,22 @@ const checkProfileLink = async (item: Record<string, unknown>, lang: string): Pr
 
   throw new BadRequestError(t('application.profileNotFound', lang));
 };
+
+// Same rule for `snapshotId`: only one of the caller's own CV snapshots; `''` unlinks, omitted keeps the link.
+const checkSnapshotLink = async (item: Record<string, unknown>, lang: string): Promise<Record<string, unknown>> => {
+  const snapshotId = item['snapshotId'] === '' ? null : item['snapshotId'];
+  if (snapshotId === undefined) return item;
+  if (snapshotId === null) return { ...item, snapshotId: null };
+
+  const safeQuery = idQuerySafe.safeQuery({}, { _id: snapshotId, candidateId: item['candidateId'] });
+  const owned = '_id' in safeQuery && 'candidateId' in safeQuery ? await withDBTimeout(CvSnapshot.exists(safeQuery).exec()) : null;
+  if (owned) return item;
+
+  const message = t('application.snapshotNotFound', lang);
+  throw new ValidationError(message, [{ field: 'snapshotId', message }]);
+};
+
+const checkLinks = async (item: Record<string, unknown>, lang: string) => checkSnapshotLink(await checkProfileLink(item, lang), lang);
 
 const OPEN_STATUS_RANK: Record<string, number> = { applied: 0, interview: 1, offer: 2 };
 
@@ -94,13 +110,13 @@ const applyStoredState = async (item: Record<string, unknown>, lang: string): Pr
 export const handlerCreate = async (item: Record<string, unknown>, lang: string = DEFAULT_LANG) => {
   const now = Date.now();
   const seeded = { ...item, statusHistory: [{ status: item['status'], at: now }], followUpReminderSentAt: followUpMarker(item['followUpAt'], now) };
-  return crud.handlerCreate(await checkProfileLink(seeded, lang), lang);
+  return crud.handlerCreate(await checkLinks(seeded, lang), lang);
 };
 
 export const handlerUpdate = async (props: { item: Record<string, unknown>; userID?: string | undefined; lang?: string | undefined }) => {
   const lang = props.lang ?? DEFAULT_LANG;
   const item = await applyStoredState(props.item, lang);
-  return crud.handlerUpdate({ ...props, item: await checkProfileLink(item, lang) });
+  return crud.handlerUpdate({ ...props, item: await checkLinks(item, lang) });
 };
 
 const FUNNEL_STAGES = ['applied', 'interview', 'offer', 'accepted'];

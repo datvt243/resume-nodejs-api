@@ -19,6 +19,7 @@ import * as MODEL from '@/models';
 import { canViewPublicly, findActiveShareLink } from '@/candidate_profile/profile/shareLink.service';
 import { handlerGetExport as handlerGetCoverLetterExport } from '@/candidate_profile/cover_letter/coverLetter.service';
 import { createCoverLetterExport } from '@/services/createCoverLetter';
+import { recordSnapshotSafely } from './cv-versions';
 
 // One error for unknown and private profiles, so a private profile can't be told apart from a missing one.
 export const profileNotFound = (lang: string | undefined) => new NotFoundError(t('publicProfile.notFound', lang));
@@ -255,6 +256,8 @@ export const handlerGetAboutMe = async ({
     success: true,
     data: dataResult,
     message: t('publicProfile.getSuccess', lang),
+    // The profile filter actually applied (null = unfiltered); response bodies never include it.
+    appliedProfileId: profileDoc && profileId ? profileId.toLowerCase() : null,
   };
 };
 
@@ -389,7 +392,7 @@ export const fnExportPDF = async (req: Request, res: Response, next: NextFunctio
     }
 
     const profileId = typeof req.query['profile'] === 'string' ? req.query['profile'] : undefined;
-    const { success, message, data } = await handlerGetAboutMe({ identifier: email, lang, profileId });
+    const { success, message, data, appliedProfileId } = await handlerGetAboutMe({ identifier: email, lang, profileId });
 
     // ?format=json reuses the same aggregated data already assembled for
     // the PDF path — no new dependency, no new data-fetch.
@@ -405,21 +408,19 @@ export const fnExportPDF = async (req: Request, res: Response, next: NextFunctio
      * every existing client on the pre-existing visual template/style.
      */
     const theme = req.query['template'] === 'modern' ? 'modern' : 'classic';
+    const format = req.query['format'] === 'docx' ? 'docx' : 'pdf';
+    // DOCX has no ATS layout, so `template=ats` renders (and is recorded) as classic there.
+    const template = format === 'pdf' && req.query['template'] === 'ats' ? 'ats' : theme;
 
     // ?format=docx — same aggregated data, packed as a .docx instead of
     // rendered to PDF.
-    if (req.query['format'] === 'docx') {
-      await createCVDocx(data, res, theme, lang);
-      return;
-    }
-
+    if (format === 'docx') await createCVDocx(data, res, theme, lang);
     // ?template=ats — ATS-optimized template, same aggregated data.
-    if (req.query['template'] === 'ats') {
-      await createCVAts({ data, res, options: { lang } });
-      return;
-    }
+    else if (template === 'ats') await createCVAts({ data, res, options: { lang } });
+    else await createCV(data, res, { theme, lang });
 
-    await createCV(data, res, { theme, lang });
+    // Only reached after a successful render; the renderers throw on failure.
+    await recordSnapshotSafely({ candidateId: _id, data, template, format, lang, profileId: appliedProfileId });
   } catch (err) {
     handleError({ err, next, lang: req.lang });
   }

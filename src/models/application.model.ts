@@ -20,6 +20,8 @@ const schema = new Schema(
     jobLink: { type: String, default: '' },
     // CV profile sent with this application; kept (not nulled) if that profile is soft-deleted later.
     profileId: { type: ObjectId, default: null, ref: 'profile' },
+    // CV snapshot sent; while this application is live, retention never evicts that snapshot.
+    snapshotId: { type: ObjectId, default: null, ref: 'cvSnapshot' },
     // Server-owned: one entry per actual status change, oldest first; rows created before it existed keep [].
     statusHistory: { type: [{ _id: false, status: { type: String, enum: APPLICATION_STATUSES }, at: Number }], default: [] },
     followUpAt: { type: Number, default: null },

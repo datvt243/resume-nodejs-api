@@ -140,6 +140,7 @@ export default {
   },
   application: {
     profileNotFound: 'The selected CV profile does not exist or has been deleted',
+    snapshotNotFound: 'The selected CV snapshot does not exist',
     statusTransitionInvalid: 'This status change is not allowed: a status can only move forward, and accepted or rejected is final',
     getStatsSuccess: 'Application stats retrieved',
   },
@@ -157,6 +158,11 @@ export default {
   },
   profile: {
     entryNotFound: 'One or more selected entries do not exist, have been deleted, or are not yours',
+  },
+  cvVersion: {
+    listed: 'CV snapshots fetched successfully',
+    fetched: 'CV snapshot fetched successfully',
+    notFound: 'CV snapshot not found',
   },
   shareLink: {
     profileNotFound: 'CV profile not found',
