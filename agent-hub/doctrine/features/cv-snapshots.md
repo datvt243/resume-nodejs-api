@@ -1,10 +1,10 @@
 # CV snapshot history (which CV went where)
 
-- Status: verified — verified by evidence/verifier/2026-12-04/cv-snapshots-seal.md
+- Status: verified — verified by evidence/verifier/2026-12-04/cv-snapshots-seal.md; #528 additions (rules 15–18) verified by evidence/verifier/2026-12-05/cv-snapshot-account-fields-seal.md
 - Source: feature request
-- Issues: #514
-- Anchors: `src/candidate_me/index.ts`, `src/routers/api/v1/index.ts`, `src/routers/api/v1/cv.route.ts`, `src/models/application.model.ts`, `src/models/index.ts`, `src/candidate_profile/application/application.service.ts`, `src/candidate_profile/application/application.validate.ts`, `src/candidate_profile/profile/shareLink.service.ts`, `src/candidate_profile/profile/shareLink.controller.ts`, `src/services/index.ts`, `src/candidate/candidate.service.ts`, `src/config/swagger.config.ts`, `.claude/rules/api.md`, `.claude/rules/models.md`
-- Last verified: de4e92f
+- Issues: #514, #528
+- Anchors: `src/candidate_me/index.ts`, `src/candidate_me/cv-versions.ts`, `src/models/cvSnapshot.model.ts`, `src/routers/api/v1/index.ts`, `src/routers/api/v1/cv.route.ts`, `src/models/application.model.ts`, `src/models/index.ts`, `src/candidate_profile/application/application.service.ts`, `src/candidate_profile/application/application.validate.ts`, `src/candidate_profile/profile/shareLink.service.ts`, `src/candidate_profile/profile/shareLink.controller.ts`, `src/services/index.ts`, `src/candidate/candidate.service.ts`, `src/config/swagger.config.ts`, `.claude/rules/api.md`, `.claude/rules/models.md`
+- Last verified: ab96309
 
 ## Goal
 A candidate sends different CV versions to different companies. Each
@@ -80,6 +80,25 @@ one an application was sent with — even after the live CV has changed.
     `.claude/rules/models.md` gets a `CvSnapshot` row and `snapshotId` on
     `Application`.
 
+### Account-only fields (#528, draft — operator answers 2026-12-05)
+15. Account-only fields are never part of a snapshot: `visitDigestSentWeek`,
+    `visitDigestEmail`, `emailVerified`, `isPublic`, `slug`, `cvFile`,
+    `deletedAt` (top-level keys of `data`). Everything else in `data`
+    stays as `?format=json` returns it — notably name, contact,
+    `introduction`, `socialMedia`, `cvFileName`, `generalInformation` and
+    every section array (also `birthday`, `gender`, `marital`, `_id` —
+    only the 7 named fields are excluded, Q2). They are removed from the
+    stored `data` and ignored by the duplicate check (Q1).
+16. Duplicate check (rule 5) compares `data` with those fields left out
+    on both sides (new and newest stored), so a change only to one of them followed by an export of an
+    otherwise unchanged CV stores no new snapshot.
+17. `GET /api/v1/download-pdf?format=json` output is unchanged — it still
+    returns those fields; the exclusion applies only to the snapshot.
+18. A newly stored snapshot's `data` has none of those keys, so
+    `GET /api/v1/cv/versions/:id` returns none for it. Snapshots stored
+    before this change are left as-is (no migration) and still return
+    them (Q3).
+
 ## Acceptance criteria
 - `npm test` passes and includes new tests under `src/__tests__/`
   (snapshot service + export hook) covering:
@@ -110,6 +129,20 @@ one an application was sent with — even after the live CV has changed.
   passes: existing export and application behavior unchanged.
 - `npm run build` exits 0; `npm run lint` count ≤ baseline with none in
   changed files.
+- #528: `npx jest src/__tests__/integration/cvSnapshot.http.test.ts`
+  passes and includes new cases:
+  - export PDF → set only `visitDigestSentWeek` (then separately only
+    `isPublic`, only `emailVerified`) on the candidate → export again
+    with same `lang`/`template`/`profile` → snapshot count unchanged;
+  - after a PDF export, the stored snapshot's `data` has none of the
+    keys `visitDigestSentWeek`, `visitDigestEmail`, `emailVerified`,
+    `isPublic`, `slug`, `cvFile`, `deletedAt`;
+  - `?format=json` response `data` still contains `isPublic`, `slug`,
+    `emailVerified` (output unchanged);
+  - a change to a printed field (e.g. `firstName`) still stores a new
+    snapshot;
+  - newest snapshot seeded with the account fields in `data` (pre-#528
+    shape), CV unchanged → export → snapshot count unchanged.
 - `/api-docs` JSON contains paths `/api/v1/cv/versions` and
   `/api/v1/cv/versions/{id}` and `components.schemas.CvSnapshot`.
 
@@ -123,6 +156,11 @@ one an application was sent with — even after the live CV has changed.
 - Export where Puppeteer rendering fails → no snapshot stored (only a
   successful export records one).
 - `?lang=fr` → stored `lang` `vi` (same fallback as `cv-export` rule 3).
+- #528: newest snapshot stored before this change (still holds the
+  account fields), CV unchanged, next export → the check strips both
+  sides, so no new snapshot; the old snapshot keeps its fields.
+- #528: candidate never had `visitDigestSentWeek` set (field absent vs
+  `null`) → treated the same; neither stores a new snapshot.
 
 ## Out of scope
 - Re-rendering a stored snapshot as PDF/DOCX (only JSON is returned).
@@ -148,8 +186,28 @@ the resolved value; `profileId` stored as the profile actually applied;
 route under `/api/v1/cv/versions` (existing `cv.route.ts`); `snapshotId`
 not populated on application reads.
 
+### #528 — all 3 answered by operator 2026-12-05 (round 2), every recommended default
+1. Strip the account-only fields from the stored `data` too, or only
+   ignore them in the duplicate check? (a) strip from stored data and
+   ignore in the check — issue's recommendation; (b) ignore in the check
+   only, stored `data` keeps them. → **Answer:** (a) "Strip + ignore". → rules 15, 16, 18.
+2. Exactly the 7 fields the issue names, or every top-level field the
+   renderers don't print? `birthday`, `gender`, `marital`, `_id` are in
+   `data` today, not printed by `createPDF.ts`/`createPDF.ats.ts`/
+   `createDocx.ts`, and not named in the issue. (a) only the 7 named
+   (recommended: the others only change when the owner edits their
+   profile, so they don't cause spurious versions); (b) allow-list of
+   printed fields. → **Answer:** (a) "Only the 7 named". → rule 15.
+3. Snapshots already stored with those fields: (a) leave them as-is, no
+   migration; the duplicate check strips both sides so the first export
+   after deploy doesn't add a version (recommended); (b) one-off
+   migration removing the fields from existing snapshots. →
+   **Answer:** (a) "Leave as-is". → rules 16, 18, edge case.
+
 ## Changelog
 | Date | Change | Why | Node |
 |---|---|---|---|
 | 2026-12-04 | Draft spec, 7 open questions | issue #514, see `evidence/analyst/2026-12-04/cv-snapshots-spec.md` | - |
 | 2026-12-04 | Round 2: operator chose every default (Q1–Q7); spec finalized | operator answers, same evidence note | - |
+| 2026-12-05 | #528 draft: rules 15–18, 3 open questions | issue #528, see `evidence/analyst/2026-12-05/cv-snapshots-account-fields-spec.md` | - |
+| 2026-12-05 | #528 round 2: operator chose (a) for Q1–Q3; spec finalized | operator answers, same evidence note | - |

@@ -216,3 +216,5 @@
 | `cv-snapshots` | SEALED | #514 — snapshot history of exported CVs. Acceptance: doctrine/features/cv-snapshots.md `## Acceptance criteria` (pointer + copy). Plan: evidence/implementer/2026-12-04/cv-snapshots-plan.md |
 
 | `cv-ai-rewrite` | SEALED | #515 — `POST /api/v1/cv/rewrite`: LLM rewrite suggestions for an experience/project description, env-flagged (`AI_REWRITE_API_KEY`), per-candidate limit, contact info redacted. Spec: `doctrine/features/cv-ai-rewrite.md`. Plan: `evidence/implementer/2026-12-04/cv-ai-rewrite-plan.md` |
+
+| `cv-snapshot-account-fields` | SEALED | #528 — snapshots leave out the 7 account-only fields (stored data + duplicate check). Acceptance: doctrine/features/cv-snapshots.md `## Acceptance criteria` #528 bullets (rules 15-18). Plan: evidence/implementer/2026-12-05/cv-snapshot-account-fields-plan.md |
