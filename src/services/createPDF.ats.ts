@@ -64,7 +64,7 @@ const formatDateRange = ({
   return `${start} – ${end}`;
 };
 
-const escapeHtml = (value: string): string =>
+export const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface AtsContactInfo {
@@ -100,7 +100,7 @@ export interface AtsContentOptions {
   includePersonalSkills?: boolean;
 }
 
-const buildContactLine = (contact: AtsContactInfo): string => {
+export const buildContactLine = (contact: AtsContactInfo): string => {
   const parts: string[] = [];
   if (contact.city) parts.push(escapeHtml(contact.city));
   if (contact.phone) parts.push(`<a href="tel:${escapeHtml(contact.phone)}">${escapeHtml(contact.phone)}</a>`);
@@ -109,6 +109,22 @@ const buildContactLine = (contact: AtsContactInfo): string => {
   if (contact.github) parts.push(`<a href="${escapeHtml(contact.github)}">${escapeHtml(contact.github)}</a>`);
   if (contact.website) parts.push(`<a href="${escapeHtml(contact.website)}">${escapeHtml(contact.website)}</a>`);
   return parts.join(' &middot; ');
+};
+
+const LANGUAGE_LEVELS = ['basic', 'intermediate', 'advanced', 'expert'];
+
+/** `English (Advanced)`: a known level in the CV language, a legacy free-text level as stored, no level → the language alone. */
+export const languageLine = ({ language, level }: Language, lang: SupportedLang): string => {
+  const label = LANGUAGE_LEVELS.includes(level) ? t(`cv.languageLevels.${level}`, lang) : level;
+  return label ? `${language} (${label})` : language;
+};
+
+/** Main and familiar skill names, plus the professional skills not already picked as one of them — the rows the frontend CV layout prints. */
+export const splitSkills = ({ mainSkills = [], familiarSkills = [], professionalSkills = [] }: GeneralInformationData) => {
+  const main = mainSkills.map((s) => s.name);
+  const familiar = familiarSkills.map((s) => s.name);
+  const picked = new Set([...main, ...familiar]);
+  return { main, familiar, professional: professionalSkills.filter((s) => !picked.has(s.name)) };
 };
 
 const buildSkillsSection = ({
@@ -120,11 +136,14 @@ const buildSkillsSection = ({
   lang: SupportedLang;
   includePersonalSkills: boolean;
 }): AtsSection | null => {
-  const { professionalSkills = [], professionalSkillsGroup = [], personalSkills = [] } = generalInformation;
-  if (!professionalSkills.length && !(includePersonalSkills && personalSkills.length)) return null;
+  const { professionalSkillsGroup = [], personalSkills = [] } = generalInformation;
+  const { main, familiar, professional: professionalSkills } = splitSkills(generalInformation);
+  if (!main.length && !familiar.length && !professionalSkills.length && !(includePersonalSkills && personalSkills.length)) return null;
 
   const lines: string[] = [];
   const otherLabel = t('cv.otherSkillsGroup', lang);
+  if (main.length) lines.push(`<li>${t('cv.mainSkills', lang)}: ${main.map(escapeHtml).join(', ')}</li>`);
+  if (familiar.length) lines.push(`<li>${t('cv.familiarSkills', lang)}: ${familiar.map(escapeHtml).join(', ')}</li>`);
 
   if (professionalSkillsGroup.length) {
     for (const group of professionalSkillsGroup) {
@@ -138,7 +157,7 @@ const buildSkillsSection = ({
   }
 
   if (includePersonalSkills && personalSkills.length) {
-    lines.push(`<li>${otherLabel}: ${personalSkills.map((s: Skill) => escapeHtml(s.name)).join(', ')}</li>`);
+    lines.push(`<li>${t('cv.personalSkills', lang)}: ${personalSkills.map((s: Skill) => escapeHtml(s.name)).join(', ')}</li>`);
   }
 
   return { id: 'skills', heading: t('cv.skills', lang), bodyHtml: `<ul>${lines.join('')}</ul>` };
@@ -240,7 +259,7 @@ const buildAwardsSection = (list: Award[], lang: SupportedLang): AtsSection | nu
 
 const buildLanguagesSection = (list: Language[], lang: SupportedLang): AtsSection | null => {
   if (!list.length) return null;
-  const items = list.map((l) => `<li>${escapeHtml(l.language)} (${escapeHtml(l.level)})</li>`).join('');
+  const items = list.map((l) => `<li>${escapeHtml(languageLine(l, lang))}</li>`).join('');
   return { id: 'languages', heading: t('cv.languages', lang), bodyHtml: `<ul>${items}</ul>` };
 };
 
@@ -378,7 +397,7 @@ export const pageRenderAts = ({
   return { email: content.email, html, content };
 };
 
-const slugifyFilename = (value: string): string =>
+export const slugifyFilename = (value: string): string =>
   value
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -417,6 +436,20 @@ export const renderAtsPdfBuffer = async (data: AggregatedCandidateData, options:
   const { lang = 'vi', pageFormat = 'A4' } = options;
   const { content, html } = pageRenderAts({ RECORD: data, lang, options: options.contentOptions });
 
+  const buffer = await applyPdfMetadata(await printHtmlToPdf(html, pageFormat), {
+    title: `${content.fullName} - ${content.headline || 'CV'} CV`,
+    author: content.fullName,
+    subject: content.headline || 'CV',
+    keywords: content.keywords,
+    creator: 'Resume API',
+    language: lang,
+  });
+
+  return { buffer, content };
+};
+
+/** Prints self-contained HTML to a PDF buffer; shared by the ATS CV and the cover letter export. */
+export const printHtmlToPdf = async (html: string, pageFormat: 'A4' | 'Letter' = 'A4'): Promise<Buffer> => {
   const executablePath = process.env['PUPPETEER_EXECUTABLE_PATH'];
   const browser = await puppeteer.launch({
     ...(executablePath ? { executablePath } : {}),
@@ -445,17 +478,7 @@ export const renderAtsPdfBuffer = async (data: AggregatedCandidateData, options:
   } finally {
     await browser.close().catch(() => undefined);
   }
-
-  buffer = await applyPdfMetadata(buffer, {
-    title: `${content.fullName} - ${content.headline || 'CV'} CV`,
-    author: content.fullName,
-    subject: content.headline || 'CV',
-    keywords: content.keywords,
-    creator: 'Resume API',
-    language: lang,
-  });
-
-  return { buffer, content };
+  return buffer;
 };
 
 /**

@@ -7,7 +7,7 @@ import puppeteer, { Browser } from 'puppeteer';
 
 import { Response } from 'express';
 import { t, type SupportedLang } from '@/utils/i18n';
-import { buildAtsContent, cvFilename } from '@/services/createPDF.ats';
+import { buildAtsContent, cvFilename, languageLine, splitSkills } from '@/services/createPDF.ats';
 import {
   informationPersonal,
   Skill,
@@ -45,7 +45,7 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
     browser = await puppeteer.launch(otp);
     const page = await browser.newPage();
 
-    const { html: contentHTML } = pageRender(data, options.theme ?? 'classic');
+    const { html: contentHTML } = pageRender(data, options.theme ?? 'classic', options.lang ?? 'vi');
 
     await page.setContent(contentHTML, {
       waitUntil: 'domcontentloaded',
@@ -63,7 +63,7 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
       },
     });
 
-    res.setHeader('Content-Disposition', `attachment; filename="${cvFilename({ cvFileName: data.cvFileName, content: buildAtsContent({ RECORD: data }), lang: options.lang ?? 'vi' })}"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${cvFilename({ cvFileName: data.cvFileName, content: buildAtsContent({ RECORD: data, lang: options.lang ?? 'vi' }), lang: options.lang ?? 'vi' })}"`);
     res.contentType('application/pdf');
     res.send(pdfBuffer);
   } finally {
@@ -79,7 +79,7 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
  * classic template's own text-extraction quality. Does not change what
  * `createCV`/`GET /download-pdf` produce or how.
  */
-export const renderPdfBuffer = async (data: AggregatedCandidateData): Promise<Buffer> => {
+export const renderPdfBuffer = async (data: AggregatedCandidateData, lang: SupportedLang = 'vi'): Promise<Buffer> => {
   const executablePath = process.env['PUPPETEER_EXECUTABLE_PATH'];
   const browser = await puppeteer.launch({
     ...(executablePath ? { executablePath } : {}),
@@ -89,7 +89,7 @@ export const renderPdfBuffer = async (data: AggregatedCandidateData): Promise<Bu
   // Close in `finally`, or each failed render leaks a Chromium process
   try {
     const page = await browser.newPage();
-    const { html: contentHTML } = pageRender(data);
+    const { html: contentHTML } = pageRender(data, 'classic', lang);
     await page.setContent(contentHTML, { waitUntil: 'domcontentloaded' });
 
     const mm = '5mm';
@@ -100,7 +100,7 @@ export const renderPdfBuffer = async (data: AggregatedCandidateData): Promise<Bu
   }
 };
 
-export const pageRender = (RECORD: AggregatedCandidateData, theme: PdfTheme = 'classic') => {
+export const pageRender = (RECORD: AggregatedCandidateData, theme: PdfTheme = 'classic', lang: SupportedLang = 'vi') => {
   const {
     candidate,
     generalInformation,
@@ -113,7 +113,7 @@ export const pageRender = (RECORD: AggregatedCandidateData, theme: PdfTheme = 'c
   } = getDataCandidate(RECORD);
 
   let _content = '';
-  const _ = _helper();
+  const _ = _helper(lang);
 
   _content += _.renderInfo(candidate);
   _content += _.renderCareer(generalInformation);
@@ -126,7 +126,7 @@ export const pageRender = (RECORD: AggregatedCandidateData, theme: PdfTheme = 'c
   _content += _.renderForeignLanguages(generalInformation?.foreignLanguages || []);
   _content += _.renderReferences(references);
 
-  const html = getHTMLLayout(_content, theme);
+  const html = getHTMLLayout(_content, theme, lang);
   return {
     email: candidate?.email || 'resume',
     html,
@@ -169,7 +169,7 @@ const getDataCandidate = (RECORD: AggregatedCandidateData) => {
   };
 };
 
-const _helper = () => {
+const _helper = (lang: SupportedLang) => {
   const _layoutItem = (props: Item) => {
     const { title, subTitle, startDate, endDate, isCurrent, description, skills = [] } = props;
 
@@ -187,7 +187,7 @@ const _helper = () => {
         return _start;
       }
 
-      const _end = timeProps.isCurrent ? 'Hiện tại' : formatDate(timeProps.endDate);
+      const _end = timeProps.isCurrent ? t('cv.present', lang) : formatDate(timeProps.endDate);
       return `${_start} - ${_end}`;
     })({ startDate, endDate, isCurrent });
 
@@ -274,18 +274,19 @@ const _helper = () => {
       if (!career && !careerGoal) return '';
 
       let _result = '';
-      career && (_result += `<p><strong>Nghề nghiệp:</strong> ${career}</p>`);
-      careerGoal && (_result += `<p><strong>Mục tiêu nghề nghiệp:</strong> ${careerGoal}</p>`);
+      career && (_result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${career}</p>`);
+      careerGoal && (_result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${careerGoal}</p>`);
 
-      return _boxContent('Định hướng nghề nghiệp', _result);
+      return _boxContent(t('cv.careerOrientation', lang), _result);
     },
     renderSkills: function (generalInformation: GeneralInformationData) {
-      function getContent(title = '', skills: Skill[] = []) {
-        if (!skills.length) return '';
-        return `<li>${title}: ${skills.map((e) => e.name).join(', ')}</li>`;
+      function getContent(title: string, names: string[]) {
+        if (!names.length) return '';
+        return `<li>${title}: ${names.join(', ')}</li>`;
       }
       function getProfessionalSkills(skills: Skill[], groups: string[]) {
-        if (!groups.length) return getContent('Kỹ năng chuyên môn', skills);
+        const label = t('cv.professionalSkills', lang);
+        if (!groups.length) return getContent(label, skills.map((i) => i.name));
 
         if (skills.filter((i) => i.group).length) {
           const _groups: { name: string; skills: Skill[] | [] }[] = [];
@@ -293,7 +294,7 @@ const _helper = () => {
             _groups.push({ name: gr, skills: skills.filter((i) => i.group === gr) });
           }
 
-          _groups.push({ name: 'other', skills: skills.filter((i) => !i.group) });
+          _groups.push({ name: t('cv.otherSkillsGroup', lang), skills: skills.filter((i) => !i.group || !groups.includes(i.group)) });
 
           let str = '';
           for (const { name, skills } of _groups) {
@@ -302,19 +303,22 @@ const _helper = () => {
 
           return str;
         }
-        return getContent('Kỹ năng chuyên môn', skills);
+        return getContent(label, skills.map((i) => i.name));
       }
-      const { personalSkills = [], professionalSkills = [], professionalSkillsGroup = [] } = generalInformation;
+      const { personalSkills = [], professionalSkillsGroup = [] } = generalInformation;
+      const { main, familiar, professional } = splitSkills(generalInformation);
+      const rows =
+        getContent(t('cv.mainSkills', lang), main) + getContent(t('cv.familiarSkills', lang), familiar) + getProfessionalSkills(professional, professionalSkillsGroup);
 
-      if (!personalSkills.length && !professionalSkills.length) return '';
+      if (!rows && !personalSkills.length) return '';
 
       return _boxContent(
-        'Kỹ năng',
+        t('cv.skills', lang),
         `<ul class="list" style="padding-left: 2.5rem">
-                    ${getProfessionalSkills(professionalSkills, professionalSkillsGroup)}
+                    ${rows}
                 </ul>
                 <ul class="list">
-                    ${getContent('Kỹ năng cá nhân', personalSkills)}
+                    ${getContent(t('cv.personalSkills', lang), personalSkills.map((i) => i.name))}
                 </ul>`,
       );
     },
@@ -324,11 +328,11 @@ const _helper = () => {
       const _content = list
         .map((el) => {
           const { school: subTitle, major: title, startDate, endDate, description, isCurrent } = el;
-          return _layoutItem({ title, subTitle: `Trường: ${subTitle}`, startDate, endDate, isCurrent, description });
+          return _layoutItem({ title, subTitle: `${t('cv.schoolLabel', lang)}: ${subTitle}`, startDate, endDate, isCurrent, description });
         })
         .join('');
 
-      return _boxContent('Học vấn', _content);
+      return _boxContent(t('cv.education', lang), _content);
     },
     renderExperience: function (list: ExperienceData[] = []) {
       if (!list.length) return '';
@@ -338,7 +342,7 @@ const _helper = () => {
           const { company: subTitle, position: title, startDate, endDate, description, isCurrent, skills } = el;
           return _layoutItem({
             ...(el.isCareerBreak
-              ? { title: t('cv.careerBreak', 'vi'), subTitle: t(`cv.careerBreakTypes.${el.careerBreakType ?? ''}`, 'vi') }
+              ? { title: t('cv.careerBreak', lang), subTitle: t(`cv.careerBreakTypes.${el.careerBreakType ?? ''}`, lang) }
               : { title, subTitle: `${subTitle}` }),
             startDate,
             endDate,
@@ -349,7 +353,7 @@ const _helper = () => {
         })
         .join('');
 
-      return _boxContent('Kinh nghiệm làm việc', _content);
+      return _boxContent(t('cv.experience', lang), _content);
     },
     renderProject: function (list: ProjectData[] = []) {
       if (!list.length) return '';
@@ -377,18 +381,18 @@ const _helper = () => {
         })
         .join('');
 
-      return _boxContent('Dự Án', _content);
+      return _boxContent(t('cv.projects', lang), _content);
     },
     renderForeignLanguages: function (list: Language[] = []) {
       if (!list.length) return '';
       return _boxContent(
-        'Ngoại ngữ',
+        t('cv.languages', lang),
         `<ul style="display: flex-inline-block">
                     ${list
                       .map((el) => {
                         return `
                                 <li style="padding-right: 20px; text-transform: capitalize">
-                                    ${el.language} (${el.level})
+                                    ${languageLine(el, lang)}
                                 </li>`;
                       })
                       .join('')}
@@ -398,15 +402,15 @@ const _helper = () => {
     renderReferences: function (list: Reference[]) {
       if (!list.length) return '';
       return _boxContent(
-        'Người tham khảo',
+        t('cv.references', lang),
         `<ul class="d-flex">
                     ${list
                       .map((e: Reference) => {
                         return `
                                 <li class="col-6">
                                     <p>${e.fullName.toLocaleUpperCase()}</p>
-                                    <p>Công ty: ${e.company}</p>
-                                    <p>Chức vụ: ${e.position}</p>
+                                    <p>${t('cv.companyLabel', lang)}: ${e.company}</p>
+                                    <p>${t('cv.positionLabel', lang)}: ${e.position}</p>
                                     <p>Tel: ${e.phone} </p>
                                 </li>
                             `;
@@ -428,11 +432,11 @@ const _helper = () => {
             description = '',
             isNoExpiration: isCurrent,
           } = el;
-          return _layoutItem({ title, subTitle: `Nơi cấp: ${subTitle}`, startDate, endDate, isCurrent, description });
+          return _layoutItem({ title, subTitle: `${t('cv.issuerLabel', lang)}: ${subTitle}`, startDate, endDate, isCurrent, description });
         })
         .join('');
 
-      return _boxContent('Chứng chỉ', _content);
+      return _boxContent(t('cv.certifications', lang), _content);
     },
     renderAwards: function (list: Award[]) {
       if (!list.length) return '';
@@ -442,7 +446,7 @@ const _helper = () => {
           const { organization: subTitle, name: title, issueDate: startDate, description = '' } = el;
           return _layoutItem({
             title,
-            subTitle: `Đơn vị: ${subTitle}`,
+            subTitle: `${t('cv.organizationLabel', lang)}: ${subTitle}`,
             startDate,
             endDate: null,
             isCurrent: false,
@@ -451,15 +455,15 @@ const _helper = () => {
         })
         .join('');
 
-      return _boxContent('Giải thưởng', _content);
+      return _boxContent(t('cv.awards', lang), _content);
     },
   };
 };
 
-const getHTMLLayout = (content = '', theme: PdfTheme = 'classic') => {
+const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: SupportedLang = 'vi') => {
   const htmlContent = `
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="${lang}">
             <head>
                 <meta charset="UTF-8" />
                 <meta http-equiv="X-UA-Compatible" content="IE=edge"/>

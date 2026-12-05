@@ -5,7 +5,9 @@
  * (private, served only through an authenticated route), these images
  * belong to a candidate's public portfolio (shown on `GET /api/me/:email`)
  * — a plain static URL is intentional here, not the same trust-boundary
- * gap recorded as a Trap for `/uploads/cv/*`.
+ * gap recorded as a Trap for `/uploads/cv/*`. Anyone holding the URL can
+ * fetch the file even after the profile goes private or the entry is
+ * soft-deleted; the unguessable filename is what keeps it from being found.
  *
  * @author Đạt Võ <votan.it@gmail.com>
  * @see https://github.com/datvt243
@@ -38,17 +40,15 @@ const storage = multer.diskStorage({
     if (!fs.existsSync(IMAGE_UPLOAD_DIR)) fs.mkdirSync(IMAGE_UPLOAD_DIR, { recursive: true });
     cb(null, IMAGE_UPLOAD_DIR);
   },
-  filename: (req, file, cb) => {
+  filename: (_req, file, cb) => {
     /**
-     * `<recordId>-<timestamp>-<random>.<ext>` — unique per file (unlike
-     * the CV upload's deterministic name, images are additive, not
-     * replace-in-place) and never derived from the client-supplied
-     * original filename (path traversal risk).
+     * 128 random bits and nothing else: the static URL is the only access
+     * control, so the name must be unguessable and must not leak the record
+     * id or upload time. Only the extension comes from the client's filename,
+     * and `fileFilter` allow-lists it (path traversal / content-type risk).
      */
-    const recordId = (req.params as Record<string, string>)?.['id'] || 'unknown';
     const ext = path.extname(file.originalname).toLowerCase();
-    const unique = crypto.randomBytes(6).toString('hex');
-    cb(null, `${recordId}-${Date.now()}-${unique}${ext}`);
+    cb(null, `${crypto.randomBytes(16).toString('hex')}${ext}`);
   },
 });
 

@@ -40,16 +40,23 @@ describe.each([
     });
   });
 
-  const storedFiles = () => (fs.existsSync(IMAGE_UPLOAD_DIR) ? fs.readdirSync(IMAGE_UPLOAD_DIR).filter((name) => name.startsWith(`${entryId}-`)) : []);
-  const cleanUp = () => storedFiles().forEach((name) => fs.rmSync(`${IMAGE_UPLOAD_DIR}/${name}`, { force: true }));
+  /**
+   * Stored names are random, so a test's files are the ones that appeared
+   * since its own beforeEach snapshot — a narrow window, so files other
+   * processes write to the shared dir are left alone.
+   */
+  const listDir = () => (fs.existsSync(IMAGE_UPLOAD_DIR) ? fs.readdirSync(IMAGE_UPLOAD_DIR) : []);
+  let preexisting = new Set<string>();
+  const storedFiles = () => listDir().filter((name) => !preexisting.has(name));
 
   beforeEach(() => {
     jest.restoreAllMocks();
-    cleanUp();
+    preexisting = new Set(listDir());
   });
 
+  afterEach(() => storedFiles().forEach((name) => fs.rmSync(`${IMAGE_UPLOAD_DIR}/${name}`, { force: true })));
+
   afterAll((done) => {
-    cleanUp();
     server.close(() => done());
   });
 
@@ -73,7 +80,7 @@ describe.each([
     const { images } = (await res.json()).data;
     expect(images).toHaveLength(3);
     expect(images[0]).toBe('/uploads/images/old.png');
-    expect(images[1]).toMatch(new RegExp(`^/uploads/images/${entryId}-\\d+-[0-9a-f]+\\.png$`));
+    expect(images[1]).toMatch(/^\/uploads\/images\/[0-9a-f]{32}\.png$/);
     expect(images[2]).toMatch(/\.jpg$/);
     expect(storedFiles()).toHaveLength(2);
     expect(update).toHaveBeenCalledWith({ _id: entryId }, { images });

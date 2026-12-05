@@ -22,6 +22,7 @@ import router from '@/routers';
 import { initRedis } from '@/services/redis';
 import { createShutdown } from '@/utils/gracefulShutdown';
 import { moveLegacyCvUploads } from '@/middlewares/uploadCV.middleware';
+import { startFollowUpReminders } from '@/candidate_profile/application/application.service';
 
 dotenv.config();
 
@@ -128,6 +129,7 @@ const runServer = async ({ portNumber }: { portNumber: number }) => {
   } catch (err) {
     logger.error('[RateLimit] Failed to start memStore cleanup', { err: (err as Error).message, stack: (err as Error).stack });
   }
+  startFollowUpReminders();
   const server = app.listen(_portNumber, () => {
     logger.info(`App listening on port: ${_portNumber} - ${_env}`);
   });

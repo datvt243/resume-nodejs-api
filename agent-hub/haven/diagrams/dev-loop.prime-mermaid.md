@@ -61,19 +61,6 @@ flowchart TD
 |---|---|---|
 | `fix-candidate-password-leak` | PENDING | `src/candidate/candidate.service.ts` — `handlerGetInformationByEmail` has no `.select()` at all; `handlerGetInformationById` double-wraps `whitelistSelect([select])`, making the select a permanent no-op. Result: `GET /api/v1/candidate/:email` and `PUT/PATCH /candidate/update` return the raw bcrypt password hash in the response. |
 | `fix-refresh-token-expiry-unused` | PENDING | `TOKEN_EXP_IN` (`.env`, already exported in config) is never used at any `jwtSign()` call site (`auth.service.ts`, `auth.controller.ts`, `api/v1/auth/services/login.ts`) — access and refresh tokens always share the same default 1h expiry, so the refresh token is pointless. |
-| `paginate-visits` | SEALED | 2026-11-09 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-09/paginate-visits-seal.md`. |
-| `search-in-profile-only` | SEALED | 2026-11-09 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-09/search-in-profile-only-seal.md`. |
-| `dedup-visits` | SEALED | 2026-11-09 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-09/dedup-visits-seal.md`. |
-| `owner-export-profile-filter` | SEALED | 2026-11-10 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-10/owner-export-profile-filter-seal.md`. |
-| `profile-section-ids-ownership` | SEALED | 2026-11-10 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-10/profile-section-ids-ownership-seal.md`. |
-| `job-applications-validate` | SEALED | 2026-11-14 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-14/job-applications-validate-seal.md`. |
-| `education-project-manual-order` | SEALED | 2026-11-14 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-14/education-project-manual-order-seal.md`. |
-| `config-fail-fast` | SEALED | 2026-11-14 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-14/config-fail-fast-seal.md`. |
-| `upload-route-tests` | SEALED | 2026-11-15 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-15/upload-route-tests-seal.md`. |
-| `compound-candidate-deleted-index` | SEALED | 2026-11-15 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-15/compound-candidate-deleted-index-seal.md`. |
-| `remove-express-session-unused-deps` | SEALED | 2026-11-15 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-15/remove-express-session-unused-deps-seal.md`. |
-| `translate-vietnamese-docs` | SEALED | 2026-11-16 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-16/translate-vietnamese-docs-seal.md`. |
-| `contributing-kit-template` | SEALED | 2026-11-16 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-16/contributing-kit-template-seal.md`. |
 | `auth-service-throw-apperror` | SEALED | 2026-11-17 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-17/auth-service-throw-apperror-seal.md`. |
 | `hide-password-select-false` | SEALED | 2026-11-18 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-18/hide-password-select-false-seal.md`. |
 | `auth-http-integration-tests` | SEALED | 2026-11-18 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-18/auth-http-integration-tests-seal.md`. |
@@ -81,3 +68,16 @@ flowchart TD
 | `email-auth-links` | SEALED | 2026-11-19 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-19/email-auth-links-seal.md`. |
 | `account-settings` | SEALED | 2026-11-20 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-20/account-settings-seal.md`. |
 | `confirm-general-info-unique-index` | SEALED | 2026-11-20 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-20/confirm-general-info-unique-index-seal.md`. |
+| `project-default-sort-company` | SEALED | 2026-11-28 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-28/project-default-sort-company-seal.md`. |
+| `export-skills-languages-lang` | SEALED | 2026-11-29 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-29/export-skills-languages-lang-seal.md`. |
+| `docs-mark-resolved-traps` | SEALED | 2026-11-29 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-29/docs-mark-resolved-traps-seal.md`. |
+| `register-model-validation` | SEALED | 2026-11-30 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-30/register-model-validation-seal.md`. |
+| `public-upload-images` | SEALED | 2026-11-30 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-30/public-upload-images-seal.md` |
+| `remove-v2-router` | SEALED | 2026-12-03 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-03/remove-v2-router-seal.md |
+| `application-followup-stats` | SEALED | 2026-12-03 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-03/application-followup-stats-seal.md |
+| `cv-tailor` | SEALED | 2026-12-03 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-03/cv-tailor-seal.md |
+| `visit-digest` | SEALED | 2026-12-03 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-03/visit-digest-seal.md |
+| `profile-share-links` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/profile-share-links-seal.md |
+| `cover-letter` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/cover-letter-seal.md |
+| `cv-snapshots` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/cv-snapshots-seal.md |
+| `cv-ai-rewrite` | SEALED | 2026-12-04 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-04/cv-ai-rewrite-seal.md |

@@ -154,6 +154,7 @@ const options: swaggerJsdoc.Options = {
             },
             cvFileName: { type: 'string', maxLength: 100, description: 'Filename (without extension) for every CV download; sanitized to [A-Za-z0-9_], then suffixed _VI/_EN per ?lang= (skipped if it already ends in _vi/_en, any case). Empty: <fullName>_<headline>_CV.' },
             isPublic: { type: 'boolean', description: 'Whether GET /api/me/:email serves this profile publicly. Default true.' },
+            visitDigestEmail: { type: 'boolean', description: 'Opt-in weekly profile-visit digest email (last ISO week vs the one before). Default false.' },
             emailVerified: { type: 'boolean', description: 'Set via GET /auth/verify-email. Does not block login. Default false.' },
           },
         },
@@ -276,6 +277,26 @@ const options: swaggerJsdoc.Options = {
             position: { type: 'string' },
           },
         },
+        CoverLetter: {
+          type: 'object',
+          required: ['_id', 'title', 'body'],
+          properties: {
+            _id: { type: 'string', nullable: true, description: 'null on create; the entry id on update.' },
+            candidateId: { type: 'string', description: 'Ignored — always the authenticated candidate.' },
+            title: { type: 'string', minLength: 1, maxLength: 100, description: 'List label only; not shown in the exported letter.' },
+            body: {
+              type: 'object',
+              description: 'Letter text per language, ≤ 5000 chars each; at least one must have non-whitespace text (else 400 at `body`).',
+              properties: { vi: { type: 'string', maxLength: 5000 }, en: { type: 'string', maxLength: 5000 } },
+            },
+            applicationId: {
+              type: 'string',
+              nullable: true,
+              description: "One of the caller's own non-deleted applications (else 400 at `applicationId`); null or '' unlinks; omitted on update keeps the link.",
+            },
+            deletedAt: { type: 'number', nullable: true },
+          },
+        },
         Application: {
           type: 'object',
           properties: {
@@ -297,6 +318,27 @@ const options: swaggerJsdoc.Options = {
               description:
                 "CV profile sent with this application: one of the candidate's own non-deleted profiles (anything else → 400). null or '' unlinks; omit on update to keep the current link. Kept if the profile is deleted later.",
             },
+            snapshotId: {
+              type: 'string',
+              nullable: true,
+              description:
+                "CV snapshot sent with this application (GET /api/v1/cv/versions): one of the candidate's own snapshots (anything else → 400 at snapshotId). null or '' unlinks; omit on update to keep it. Returned as the id, not populated. A snapshot linked from a non-deleted application is never evicted.",
+            },
+            statusHistory: {
+              type: 'array',
+              readOnly: true,
+              description: 'Server-owned, oldest first: create stores the initial status, each actual status change appends one entry; ignored if sent. Applications created before it existed have [].',
+              items: {
+                type: 'object',
+                properties: { status: { type: 'string', enum: ['applied', 'interview', 'offer', 'accepted', 'rejected'] }, at: { type: 'number', description: 'epoch ms' } },
+              },
+            },
+            followUpAt: { type: 'integer', minimum: 0, nullable: true, description: 'Follow-up date, epoch ms (same unit as appliedDate); null = none; omit on update to keep it. A past value is accepted but never triggers a reminder.' },
+            followUpEmail: {
+              type: 'boolean',
+              default: false,
+              description: "Opt-in: email the account address once when followUpAt comes due (checked every 15 minutes), unless the status is accepted or rejected.",
+            },
           },
         },
         Visit: {
@@ -306,6 +348,32 @@ const options: swaggerJsdoc.Options = {
             candidateId: { type: 'string' },
             ip: { type: 'string' },
             location: { type: 'string', description: 'Derived from IP via offline geoip-lite lookup; empty when the lookup has no match' },
+            shareLinkId: { type: 'string', nullable: true, description: 'Share link the visit came through; null = no `share`' },
+            createdAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        ShareLink: {
+          type: 'object',
+          properties: {
+            _id: { type: 'string' },
+            token: { type: 'string', description: '64 hex chars; pass as `?share=` on /api/me/{identifier}' },
+            label: { type: 'string', nullable: true },
+            expiresAt: { type: 'string', format: 'date-time' },
+            viewCount: { type: 'integer', description: 'Visits stored through this link (24h per-IP dedup applies)' },
+            revokedAt: { type: 'string', format: 'date-time', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        CvSnapshot: {
+          type: 'object',
+          description: 'Frozen copy of one PDF/DOCX CV export. List items omit `data`.',
+          properties: {
+            _id: { type: 'string' },
+            template: { type: 'string', enum: ['classic', 'modern', 'ats'], description: 'Template actually rendered (DOCX with template=ats is classic)' },
+            format: { type: 'string', enum: ['pdf', 'docx'] },
+            lang: { type: 'string', enum: ['vi', 'en'] },
+            profileId: { type: 'string', nullable: true, description: 'CV profile applied; null = unfiltered' },
+            data: { type: 'object', description: 'The object `GET /api/v1/download-pdf?format=json` returned as `data` at export time' },
             createdAt: { type: 'string', format: 'date-time' },
           },
         },

@@ -376,3 +376,100 @@ describe('createCV never writes the PDF to disk (issue #383)', () => {
     expect(res.send).toHaveBeenCalledWith(Buffer.from('fake-pdf-bytes'));
   });
 });
+
+describe('pageRender skills, language level and lang labels', () => {
+  const record = {
+    email: 'a@b.com',
+    generalInformation: {
+      mainSkills: [{ name: 'Vue' }],
+      familiarSkills: [{ name: 'Go' }],
+      professionalSkills: [{ name: 'Vue', exp: 3 }, { name: 'Node', exp: 2 }],
+      personalSkills: [{ name: 'Teamwork' }],
+      foreignLanguages: [
+        { language: 'English', level: 'advanced' },
+        { language: 'French', level: 'Fluent' },
+        { language: 'German', level: '' },
+      ],
+    },
+    educations: [{ school: 'HCMUS', major: 'CS', startDate: 1, endDate: 2, isCurrent: true, description: '' }],
+  };
+
+  it('prints main, familiar, then professional skills without the picked ones', () => {
+    const { html } = pageRender(record, 'classic', 'en');
+    expect(html).toContain('<li>Main skills: Vue</li>');
+    expect(html).toContain('<li>Familiar skills: Go</li>');
+    expect(html).toContain('<li>Professional skills: Node</li>');
+    expect(html).toContain('<li>Personal skills: Teamwork</li>');
+    expect(html.indexOf('Main skills')).toBeLessThan(html.indexOf('Familiar skills'));
+    expect(html.indexOf('Familiar skills')).toBeLessThan(html.indexOf('Professional skills'));
+  });
+
+  it('prints a skill whose group is no longer listed under Other', () => {
+    const { html } = pageRender(
+      { generalInformation: { professionalSkillsGroup: ['Backend'], professionalSkills: [{ name: 'Node', exp: 1, group: 'Backend' }, { name: 'React', exp: 1, group: 'Frontend' }] } },
+      'classic',
+      'en',
+    );
+    expect(html).toContain('<li>Backend: Node</li>');
+    expect(html).toContain('<li>Other: React</li>');
+  });
+
+  it('translates a known language level, keeps a legacy one, drops an empty one', () => {
+    const en = pageRender(record, 'classic', 'en').html;
+    expect(en).toContain('English (Advanced)');
+    expect(en).toContain('French (Fluent)');
+    expect(en).toMatch(/German\s*<\/li>/);
+    expect(pageRender(record, 'classic', 'vi').html).toContain('English (Khá)');
+  });
+
+  it('has no Vietnamese labels for lang=en and keeps them for the default', () => {
+    const en = pageRender(record, 'classic', 'en').html;
+    expect(en).toContain('<html lang="en">');
+    expect(en).toContain('SKILLS');
+    expect(en).toContain('LANGUAGES');
+    expect(en).toContain('School: HCMUS');
+    expect(en).toContain('Present');
+    expect(en).not.toMatch(/Kỹ năng|Ngoại ngữ|Học vấn|Trường|Hiện tại/);
+
+    const vi = pageRender(record).html;
+    expect(vi).toContain('<html lang="vi">');
+    expect(vi).toContain('KỸ NĂNG');
+    expect(vi).toContain('Kỹ năng chính: Vue');
+    expect(vi).toContain('Trường: HCMUS');
+  });
+});
+
+describe('pageRender lang=en with every section filled', () => {
+  it('has no Vietnamese label anywhere', () => {
+    const { html } = pageRender(
+      {
+        email: 'a@b.com',
+        firstName: 'Jane',
+        lastName: 'Roe',
+        generalInformation: {
+          career: 'Dev',
+          careerGoal: 'Lead',
+          mainSkills: [{ name: 'Vue' }],
+          professionalSkills: [{ name: 'Node', exp: 2 }],
+          personalSkills: [{ name: 'Teamwork' }],
+          foreignLanguages: [{ language: 'English', level: 'expert' }],
+        },
+        experiences: [
+          { company: 'Acme', position: 'Dev', startDate: 1, endDate: 2, isCurrent: true, description: 'x' },
+          { company: '', position: '', startDate: 1, endDate: 2, isCurrent: false, description: '', isCareerBreak: true, careerBreakType: 'travel' },
+        ],
+        projects: [{ name: 'P', position: 'Dev', startDate: 1, endDate: 2, isWorking: true, description: 'x' }],
+        educations: [{ school: 'HCMUS', major: 'CS', startDate: 1, endDate: 2, isCurrent: false, description: '' }],
+        awards: [{ name: 'A', organization: 'Org', issueDate: 1, description: '' }],
+        certificates: [{ name: 'C', organization: 'Org', startDate: 1, endDate: 2, isNoExpiration: false, description: '' }],
+        references: [{ fullName: 'An', position: 'CTO', company: 'Acme', phone: '1' }],
+      },
+      'classic',
+      'en',
+    );
+    for (const heading of ['CAREER ORIENTATION', 'SKILLS', 'EXPERIENCE', 'PROJECTS', 'EDUCATION', 'AWARDS', 'CERTIFICATIONS', 'LANGUAGES', 'REFERENCES']) expect(html).toContain(heading);
+    expect(html).toContain('Career break');
+    expect(html).toContain('Company: Acme');
+    expect(html).not.toMatch(/[À-ỹ]/);
+  });
+});

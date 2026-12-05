@@ -29,6 +29,7 @@ npm start            # build + NODE_ENV=production node dist/server.js
 npm test             # jest --passWithNoTests
 npx jest <path>      # one test file
 npm run lint         # eslint . (lint:fix to autofix)
+npm run digest:visits:prod  # weekly visit digest email (Render cron, Mon morning; after build). digest:visits = dev
 
 npm run env:setup    # cp .env.example .env
 npm run env:dev      # cp .env.development .env
@@ -63,6 +64,8 @@ SMTP_USER=... / SMTP_PASS=...
 MAIL_FROM=...                # From address
 APP_URL=...                  # frontend base URL for the emailed links; SMTP_HOST or APP_URL unset →
                               # dev logs the link, prod warns and sends nothing (never logs the token)
+AI_REWRITE_API_KEY=...       # optional; Anthropic API key — enables POST /api/v1/cv/rewrite (unset/blank → 503)
+AI_REWRITE_MODEL=...         # optional; model id for the rewrite (default claude-opus-5-5, services/aiRewrite.ts)
 ```
 
 ## Conventions
@@ -81,7 +84,7 @@ APP_URL=...                  # frontend base URL for the emailed links; SMTP_HOS
 - **NoSQL injection**: every DB query goes through `QuerySafe` (`utils/querySafe.ts`), which blocks `$` operators and `javascript:`.
 - **CSRF**: double-submit check (`utils/csrf.ts`) whenever a state-changing request authenticated purely off the httpOnly cookie (no Bearer header) — inline in `verifyToken`, standalone via `csrf.middleware.ts` on `/auth/refresh` and `/auth/logout` (outside `verifyToken`).
 - **Tokens**: Redis blacklist `blacklist:{token}` with TTL (value `revoked` or `rotated:<unix s>`), in-memory fallback. A rotated-away refresh token reused after a 10s grace window revokes every session of that candidate (same mechanism as logout-all, `utils/sessionRevocation.ts`).
-- **Rate limit**: 100 req/15 min general, 10 req/15 min on login/register/forgot/reset (v1 + v2); Redis failure falls back to in-memory.
+- **Rate limit**: 100 req/15 min general, 10 req/15 min on login/register/forgot/reset; Redis failure falls back to in-memory.
 - **CORS**: `CORS_ORIGIN` allow-list with `credentials: true` — never a wildcard.
 
 ## Path-scoped detail (`.claude/rules/`)

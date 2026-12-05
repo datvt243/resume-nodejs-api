@@ -16,6 +16,10 @@ import { createCVAts } from '@/services/createPDF.ats';
 import { createCVDocx } from '@/services/createDocx';
 import { byManualOrder, MANUALLY_ORDERED_COLLECTIONS } from '@/services';
 import * as MODEL from '@/models';
+import { canViewPublicly, findActiveShareLink } from '@/candidate_profile/profile/shareLink.service';
+import { handlerGetExport as handlerGetCoverLetterExport } from '@/candidate_profile/cover_letter/coverLetter.service';
+import { createCoverLetterExport } from '@/services/createCoverLetter';
+import { recordSnapshotSafely } from './cv-versions';
 
 // One error for unknown and private profiles, so a private profile can't be told apart from a missing one.
 export const profileNotFound = (lang: string | undefined) => new NotFoundError(t('publicProfile.notFound', lang));
@@ -66,16 +70,21 @@ export const fnGetAboutMe = async (req: Request, res: Response, next: NextFuncti
   if (!email) return next(new BadRequestError(t('publicProfile.identifierRequired', req.lang)));
 
   try {
-    const _me = await handlerGetAboutMe({ identifier: email, lang, profileId });
+    const share = req.query['share'];
+    const link = share === undefined ? null : await findActiveShareLink(share);
+    if (share !== undefined && !link) return next(profileNotFound(lang));
+    // A share link pins its own CV profile; `?profile=` is ignored then.
+    const _me = await handlerGetAboutMe({ identifier: email, lang, profileId: link ? String(link.profileId) : profileId });
     /**
      * Private profile — same response shape as "email not found" so a
      * private profile isn't distinguishable from a
      * non-existent one. Only gates this public route; the authenticated
      * self-export path (fnExportPDF) calls handlerGetAboutMe directly
      * and is unaffected — a candidate can always see/export their own
-     * data regardless of this flag.
+     * data regardless of this flag. A valid share link opens a private
+     * profile, but only the candidate it belongs to.
      */
-    if (_me.data?.isPublic === false) return next(profileNotFound(lang));
+    if (!canViewPublicly(_me.data as { _id?: unknown; isPublic?: boolean } | null, link)) return next(profileNotFound(lang));
     const data = Object.fromEntries(Object.entries(_me.data as Record<string, unknown>).filter(([key]) => PUBLIC_PROFILE_FIELDS.has(key)));
     return formatReturn(res, { ..._me, data });
   } catch (err) {
@@ -247,6 +256,8 @@ export const handlerGetAboutMe = async ({
     success: true,
     data: dataResult,
     message: t('publicProfile.getSuccess', lang),
+    // The profile filter actually applied (null = unfiltered); response bodies never include it.
+    appliedProfileId: profileDoc && profileId ? profileId.toLowerCase() : null,
   };
 };
 
@@ -272,8 +283,10 @@ export const handlerRecordVisit = async (identifier: string, req: Request) => {
     return field in safeQuery ? MODEL.Candidate.findOne(safeQuery).select('_id isPublic').exec() : null;
   };
   const candidate = (await findBy('slug')) ?? (await findBy('email'));
-  // Same 404 as handlerGetAboutMe above for an unknown or private profile — nothing is recorded.
-  if (!candidate || candidate.isPublic === false) throw profileNotFound(req.lang);
+  const body = req.body as { referrer?: unknown; profile?: unknown; share?: unknown } | undefined;
+  const link = !candidate || body?.share === undefined ? null : await findActiveShareLink(body.share);
+  // Same 404 as fnGetAboutMe above for an unknown or private profile, or a bad share token — nothing is recorded.
+  if (!candidate || (body?.share !== undefined && !link) || !canViewPublicly(candidate, link)) throw profileNotFound(req.lang);
 
   const ip = visitorIp(req);
   const recorded = { success: true, message: t('publicProfile.visitRecorded', req.lang), data: null };
@@ -288,11 +301,12 @@ export const handlerRecordVisit = async (identifier: string, req: Request) => {
   const geo = ip && ip !== 'unknown' ? geoip.lookup(ip) : null;
   const location = geo ? [geo.city, geo.region, geo.country].filter(Boolean).join(', ') : '';
 
-  const body = req.body as { referrer?: unknown; profile?: unknown } | undefined;
   const referrer = normalizeReferrer(body?.referrer);
-  const profileId = await resolveVisitProfileId(body?.profile, candidate._id);
+  const profileId = link ? link.profileId : await resolveVisitProfileId(body?.profile, candidate._id);
 
-  await MODEL.Visit.create({ candidateId: candidate._id, ip, location, referrer, profileId });
+  await MODEL.Visit.create({ candidateId: candidate._id, ip, location, referrer, profileId, shareLinkId: link?._id ?? null });
+  // Counts only visits actually stored, so a 24h dedup hit above never inflates it.
+  if (link) await MODEL.ShareLink.updateOne({ _id: link._id }, { $inc: { viewCount: 1 } }).exec();
 
   return recorded;
 };
@@ -317,9 +331,10 @@ const visitorIp = (req: Request): string => {
  * public, so a visitor must not be able to plant an arbitrary or another
  * candidate's id in someone's stats — and a bad value must never fail
  * the visit. Malformed ids are rejected before the query because
- * Mongoose would throw a CastError on them.
+ * Mongoose would throw a CastError on them. The share-link endpoints use
+ * the same check for the owner's `:id`.
  */
-export const resolveVisitProfileId = async (raw: unknown, candidateId: Types.ObjectId | null): Promise<Types.ObjectId | null> => {
+export const resolveVisitProfileId = async (raw: unknown, candidateId: Types.ObjectId | string | null): Promise<Types.ObjectId | null> => {
   if (!candidateId || typeof raw !== 'string' || !/^[a-f\d]{24}$/i.test(raw)) return null;
   const { idQuerySafe } = await import('@/utils/querySafe');
   const safeProfileIdQuery = idQuerySafe.safeQuery({}, { _id: raw });
@@ -364,8 +379,20 @@ export const fnExportPDF = async (req: Request, res: Response, next: NextFunctio
 
   try {
     const lang = req.query['lang'] === 'en' ? 'en' : 'vi';
+
+    // ?coverLetter=<id> exports that letter alone; `template`/`profile` don't apply to it.
+    if (req.query['coverLetter'] !== undefined) {
+      const letter = await handlerGetCoverLetterExport({ candidate: find, id: req.query['coverLetter'], lang });
+      if (req.query['format'] === 'json') {
+        formatReturn(res, { success: true, message: t('coverLetter.exportSuccess', lang), data: letter });
+        return;
+      }
+      await createCoverLetterExport({ data: letter, res, lang, format: req.query['format'] === 'docx' ? 'docx' : 'pdf' });
+      return;
+    }
+
     const profileId = typeof req.query['profile'] === 'string' ? req.query['profile'] : undefined;
-    const { success, message, data } = await handlerGetAboutMe({ identifier: email, lang, profileId });
+    const { success, message, data, appliedProfileId } = await handlerGetAboutMe({ identifier: email, lang, profileId });
 
     // ?format=json reuses the same aggregated data already assembled for
     // the PDF path — no new dependency, no new data-fetch.
@@ -381,21 +408,19 @@ export const fnExportPDF = async (req: Request, res: Response, next: NextFunctio
      * every existing client on the pre-existing visual template/style.
      */
     const theme = req.query['template'] === 'modern' ? 'modern' : 'classic';
+    const format = req.query['format'] === 'docx' ? 'docx' : 'pdf';
+    // DOCX has no ATS layout, so `template=ats` renders (and is recorded) as classic there.
+    const template = format === 'pdf' && req.query['template'] === 'ats' ? 'ats' : theme;
 
     // ?format=docx — same aggregated data, packed as a .docx instead of
     // rendered to PDF.
-    if (req.query['format'] === 'docx') {
-      await createCVDocx(data, res, theme, lang);
-      return;
-    }
-
+    if (format === 'docx') await createCVDocx(data, res, theme, lang);
     // ?template=ats — ATS-optimized template, same aggregated data.
-    if (req.query['template'] === 'ats') {
-      await createCVAts({ data, res, options: { lang } });
-      return;
-    }
+    else if (template === 'ats') await createCVAts({ data, res, options: { lang } });
+    else await createCV(data, res, { theme, lang });
 
-    await createCV(data, res, { theme, lang });
+    // Only reached after a successful render; the renderers throw on failure.
+    await recordSnapshotSafely({ candidateId: _id, data, template, format, lang, profileId: appliedProfileId });
   } catch (err) {
     handleError({ err, next, lang: req.lang });
   }

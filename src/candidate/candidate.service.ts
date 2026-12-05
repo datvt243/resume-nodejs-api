@@ -34,6 +34,7 @@ const CV_SECTION_MODELS: Model<CrudDocument>[] = [
   MODELS.Award as unknown as Model<CrudDocument>,
   MODELS.Application as unknown as Model<CrudDocument>,
   MODELS.Profile as unknown as Model<CrudDocument>,
+  MODELS.CoverLetter as unknown as Model<CrudDocument>,
 ];
 
 /**
@@ -152,6 +153,8 @@ export const handlerDelete = async (_id: string, lang: string = DEFAULT_LANG) =>
 
   await Promise.all(CV_SECTION_MODELS.map((model) => model.deleteMany({ candidateId: _id })));
   await MODELS.Visit.deleteMany({ candidateId: _id }).exec();
+  await MODELS.ShareLink.deleteMany({ candidateId: _id }).exec();
+  await MODELS.CvSnapshot.deleteMany({ candidateId: _id }).exec();
   await MODEL.deleteOne({ _id }).exec();
   // Still-valid tokens of a deleted account must stop working, same as logout-all.
   await invalidateAllSessions(_id);
