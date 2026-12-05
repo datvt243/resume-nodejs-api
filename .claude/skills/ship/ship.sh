@@ -78,9 +78,24 @@ end=${merge:-$branch}
 echo; echo "node $slug → remote origin, branch $branch"
 printf '  %s\n' "${cmds[@]}"
 
-# 6. Run + read back (NoForce: no --force/--no-verify/amend anywhere)
-out=$(mktemp)
-run() { echo "\$ $*" | tee -a "$out"; "$@" 2>&1 | tee -a "$out"; return "${PIPESTATUS[0]}"; }
+# 6. Ship note — written + staged BEFORE the commit so it ships inside it
+# (a note written after the push left an untracked file that blocked /release)
+day=$(date +%F); note="$hub/evidence/ship/$day/$slug-ship.md"
+mkdir -p "$(dirname "$note")"
+{
+  echo "# Ship — $slug"
+  echo "- Node: \`$slug\` (SEALED, \`$seal\`) · Branch: \`$branch\` · Remote: \`$(git remote get-url origin)\`"
+  [ -n "$created" ] && echo "- Auto-created \`$created\` from \`$SHIP_MAIN_BRANCH\` (BranchBeforeCommit)"
+  echo; echo "## Commands"; printf -- '- `%s`\n' "${cmds[@]}"
+  echo; echo "## Output"
+  echo "Commit = the one that adds this note (\`git log -1 -- $note\`). Push/PR/merge output: printed verbatim by ship.sh at run time, not stored here."
+  echo; echo "## Seal gate"
+  echo "Approved by the operator invoking /ship (AutoCommitNoGate), covering the whole chain above."
+} >> "$note"
+git add "$note"
+
+# 7. Run + read back (NoForce: no --force/--no-verify/amend anywhere)
+run() { echo "\$ $*"; "$@"; }
 [ -n "$created" ] && run git checkout -b "$created"
 run git commit -m "$msg"
 hash=$(git rev-parse --short HEAD)
@@ -97,11 +112,11 @@ if [ -n "$merge" ] && [ "$SHIP_MERGE_VIA" = pr ]; then
   [ -n "$pr_url" ] || pr_url=$(gh pr create --base "$merge" --head "$branch" --title "${msg%%$'\n'*}" \
     --body "$body")
   pr=${pr_url##*/}
-  echo "PR: $pr_url" | tee -a "$out"
+  echo "PR: $pr_url"
   sleep 15 # let CI register its checks on the new PR
   gh pr checks "$pr" --watch --required --interval 30 >/dev/null 2>&1 || true
   rc=0; checks=$(gh pr checks "$pr" --required 2>&1) || rc=$?
-  echo "$checks" | tee -a "$out"
+  echo "$checks"
   [ "$rc" -eq 0 ] || grep -q "no required checks" <<<"$checks" \
     || die "required checks failed on $pr_url — not merged (gh run view <run-id> --log-failed)"
   # never --admin: a blocked merge stops here, the PR stays open
@@ -112,29 +127,15 @@ elif [ -n "$merge" ]; then
   run git merge --no-ff --no-edit "$branch"
   run git push origin "$merge"
   if [ -n "$created" ]; then
-    run git branch -d "$created" || echo "ship: kept $created (delete failed, never -D)" | tee -a "$out"
+    run git branch -d "$created" || echo "ship: kept $created (delete failed, never -D)"
     run git push origin --delete "$created" || true
   fi
 fi
-
-# 7. Ship note
-day=$(date +%F); note="$hub/evidence/ship/$day/$slug-ship.md"
-mkdir -p "$(dirname "$note")"
-{
-  echo "# Ship — $slug"
-  echo "- Node: \`$slug\` (SEALED, \`$seal\`) · Branch: \`$branch\` · Remote: \`$(git remote get-url origin)\`"
-  [ -n "$created" ] && echo "- Auto-created \`$created\` from \`$SHIP_MAIN_BRANCH\` (BranchBeforeCommit)"
-  echo; echo "## Commands"; printf -- '- `%s`\n' "${cmds[@]}"
-  echo; echo "## Output"; echo "Commit: \`$hash\`"; echo '```'; cat "$out"; echo '```'
-  echo; echo "## Seal gate"
-  echo "Approved by the operator invoking /ship (AutoCommitNoGate), covering the whole chain above."
-} >> "$note"
-rm -f "$out"
 
 # 10. ReturnToWorkingBranch
 $pushed && [ "$(git branch --show-current)" != "$SHIP_MAIN_BRANCH" ] && git checkout -q "$SHIP_MAIN_BRANCH"
 # the PR merge happened on GitHub — bring the local main branch up to it
 [ "$SHIP_MERGE_VIA" = pr ] && [ "$merge" = "$SHIP_MAIN_BRANCH" ] && git pull -q --ff-only origin "$SHIP_MAIN_BRANCH"
 echo; echo "shipped $slug: $hash on $branch${merge:+, merged into $merge}"
-echo "note: $note (uncommitted — goes in with the next commit)"
+echo "note: $note (committed in $hash)"
 echo "now on: $(git branch --show-current)"
