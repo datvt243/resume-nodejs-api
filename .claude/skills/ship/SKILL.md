@@ -31,7 +31,8 @@ operator typed `/ship` or `/todo --ship` — that call is the approval
    --merge`, never `--admin` — cleanup, return to main branch), then runs
    it at once — no approval wait (`AutoCommitNoGate`).
 5. Print its output verbatim (`ReadBackBeforeClaim`) — it writes
-   `evidence/ship/<date>/<slug>-ship.md` and ends on the main branch.
+   `evidence/ship/<date>/<slug>-ship.md` and stages it into the same
+   commit (tree stays clean for `/release`), and ends on the main branch.
 6. Exit 1 → report the real error verbatim. Never retry with `--force`,
    `--no-verify`, amend, `-D`, stash or discard.
 
