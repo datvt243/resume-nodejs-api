@@ -13,7 +13,7 @@ import type { Express, Response } from 'express';
 import { createApp } from '@/server';
 import { Application, Candidate, CoverLetter, CvSnapshot, Profile } from '@/models';
 import { memStore } from '@/middlewares/rateLimit.middleware';
-import { handlerRecordSnapshot, SNAPSHOT_RETENTION } from '@/candidate_me/cv-versions';
+import { ACCOUNT_FIELDS, handlerRecordSnapshot, SNAPSHOT_RETENTION } from '@/candidate_me/cv-versions';
 import { logger } from '@/logger';
 
 jest.mock('@/logger');
@@ -49,6 +49,12 @@ const seedProfile = async (candidateId: mongoose.Types.ObjectId) => String((awai
 
 const download = (token: string, query: string) => request(app).get(`/api/v1/download-pdf?${query}`).set('Authorization', `Bearer ${token}`);
 const jsonData = async (token: string, query = '') => (await download(token, `format=json&${query}`)).body.data as unknown;
+// What a snapshot stores: the format=json data minus the account-only fields.
+const snapshotData = async (token: string, query = '') =>
+  Object.fromEntries(Object.entries((await jsonData(token, query)) as Record<string, unknown>).filter(([key]) => !ACCOUNT_FIELDS.has(key)));
+// Awaited, unlike the export's fire-after-send write, so skip-vs-store is deterministic.
+const recordJson = async (token: string, candidateId: mongoose.Types.ObjectId) =>
+  handlerRecordSnapshot({ candidateId, data: await jsonData(token), template: 'classic', format: 'pdf', lang: 'vi', profileId: null });
 const snapshots = (candidateId: mongoose.Types.ObjectId) => CvSnapshot.find({ candidateId }).sort({ createdAt: 1, _id: 1 }).lean<({ _id: mongoose.Types.ObjectId } & Record<string, unknown>)[]>();
 
 // The snapshot is written after the file is sent, so the response can arrive first; wait for the expected count.
@@ -79,9 +85,9 @@ beforeEach(async () => {
 });
 
 describe('recording on export', () => {
-  it('stores one snapshot per PDF export, holding the format=json data, frozen against later edits', async () => {
+  it('stores one snapshot per PDF export, holding the format=json data minus account fields, frozen against later edits', async () => {
     const { token, candidateId } = await signUp('snap-a@example.com');
-    const expected = await jsonData(token);
+    const expected = await snapshotData(token);
 
     expect((await download(token, '')).status).toBe(200);
     const [snapshot, ...rest] = await snapshotsWhen(candidateId, 1);
@@ -97,7 +103,7 @@ describe('recording on export', () => {
   it('records DOCX with template=ats as classic, with lang and the applied own profile', async () => {
     const { token, candidateId } = await signUp('snap-b@example.com');
     const profileId = await seedProfile(candidateId);
-    const expected = await jsonData(token, `lang=en&profile=${profileId}`);
+    const expected = await snapshotData(token, `lang=en&profile=${profileId}`);
 
     const res = await download(token, `format=docx&template=ats&lang=en&profile=${profileId}`);
     expect(res.status).toBe(200);
@@ -142,6 +148,45 @@ describe('recording on export', () => {
     // The identical export's write would land before lang=en's, so a skipped duplicate shows as exactly 2 here.
     const found = await snapshotsWhen(candidateId, 2);
     expect(found.map(({ lang }) => lang)).toEqual(['vi', 'en']);
+  });
+
+  it('leaves account-only fields out of the stored data; format=json still returns them', async () => {
+    const { token, candidateId } = await signUp('snap-i@example.com');
+    await Candidate.updateOne({ _id: candidateId }, { slug: 'dat-vo', cvFile: { originalName: 'cv.pdf', uploadedAt: 1 }, visitDigestEmail: true, visitDigestSentWeek: '2026-W48' });
+    const json = (await jsonData(token)) as Record<string, unknown>;
+    expect(json).toEqual(expect.objectContaining({ isPublic: true, slug: 'dat-vo', emailVerified: false }));
+
+    await download(token, '');
+    const [snapshot] = await snapshotsWhen(candidateId, 1);
+    const stored = snapshot?.['data'] as Record<string, unknown>;
+    for (const field of ACCOUNT_FIELDS) expect(stored).not.toHaveProperty(field);
+    expect(stored).toEqual(expect.objectContaining({ firstName: 'Dat', phone: '0901234567' }));
+  });
+
+  it.each([
+    ['visitDigestSentWeek', { visitDigestSentWeek: '2026-W49' }],
+    ['isPublic', { isPublic: false }],
+    ['emailVerified', { emailVerified: true }],
+  ])('stores no new snapshot when only %s changed; a printed-field change still stores one', async (_field, change) => {
+    const { token, candidateId } = await signUp('snap-j@example.com');
+    await recordJson(token, candidateId);
+    await Candidate.updateOne({ _id: candidateId }, change);
+    await recordJson(token, candidateId);
+    expect(await snapshots(candidateId)).toHaveLength(1);
+
+    await Candidate.updateOne({ _id: candidateId }, { firstName: 'Changed' });
+    await recordJson(token, candidateId);
+    expect((await snapshots(candidateId)).map(({ data }) => (data as { firstName: string }).firstName)).toEqual(['Dat', 'Changed']);
+  });
+
+  it('treats an older newest snapshot that still holds account fields as identical', async () => {
+    const { token, candidateId } = await signUp('snap-k@example.com');
+    const legacy = await jsonData(token);
+    await CvSnapshot.create({ candidateId, data: legacy, template: 'classic', format: 'pdf', lang: 'vi', profileId: null });
+    await recordJson(token, candidateId);
+    const [only, ...rest] = await snapshots(candidateId);
+    expect(rest).toHaveLength(0);
+    expect(only?.['data']).toEqual(legacy);
   });
 
   it('still answers the export unchanged when saving the snapshot fails', async () => {

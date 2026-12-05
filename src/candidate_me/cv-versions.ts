@@ -24,6 +24,11 @@ const OBJECT_ID = /^[a-f\d]{24}$/i;
 const LIST_FIELDS = '_id template format lang profileId createdAt';
 // `_id` breaks createdAt ties so the order is stable across pages and the eviction cut.
 const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
+// Account state, not CV content: a cron or settings change must not look like a new version.
+export const ACCOUNT_FIELDS = new Set(['visitDigestSentWeek', 'visitDigestEmail', 'emailVerified', 'isPublic', 'slug', 'cvFile', 'deletedAt']);
+
+const withoutAccountFields = (data: unknown): unknown =>
+  data && typeof data === 'object' && !Array.isArray(data) ? Object.fromEntries(Object.entries(data).filter(([key]) => !ACCOUNT_FIELDS.has(key))) : data;
 
 type CandidateId = Types.ObjectId | string;
 type StoredSnapshot = { data?: unknown; template?: string; lang?: string; profileId?: Types.ObjectId | null };
@@ -47,18 +52,20 @@ export type SnapshotInput = {
 export const handlerRecordSnapshot = async (input: SnapshotInput) => {
   const query = idQuerySafe.safeQuery({}, { candidateId: String(input.candidateId) });
   if (!('candidateId' in query)) throw new AuthenticationError();
+  const data = withoutAccountFields(input.data);
   const newest = await MODELS.CvSnapshot.findOne(query).sort(NEWEST_FIRST).select('data template lang profileId').lean<StoredSnapshot>().exec();
   if (
     newest &&
     newest.template === input.template &&
     newest.lang === input.lang &&
     String(newest.profileId ?? null) === String(input.profileId ?? null) &&
-    isDeepStrictEqual(newest.data, input.data)
+    // Older snapshots may still hold the account fields, so strip both sides.
+    isDeepStrictEqual(withoutAccountFields(newest.data), data)
   ) {
     return;
   }
 
-  await MODELS.CvSnapshot.create(input);
+  await MODELS.CvSnapshot.create({ ...input, data });
   if ((await MODELS.CvSnapshot.countDocuments(query).exec()) <= SNAPSHOT_RETENTION) return;
 
   const linked = await MODELS.Application.distinct('snapshotId', { ...query, deletedAt: null, snapshotId: { $ne: null } }).exec();

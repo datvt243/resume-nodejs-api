@@ -373,7 +373,7 @@ const options: swaggerJsdoc.Options = {
             format: { type: 'string', enum: ['pdf', 'docx'] },
             lang: { type: 'string', enum: ['vi', 'en'] },
             profileId: { type: 'string', nullable: true, description: 'CV profile applied; null = unfiltered' },
-            data: { type: 'object', description: 'The object `GET /api/v1/download-pdf?format=json` returned as `data` at export time' },
+            data: { type: 'object', description: 'The object `GET /api/v1/download-pdf?format=json` returned as `data` at export time, minus the account-only fields visitDigestSentWeek, visitDigestEmail, emailVerified, isPublic, slug, cvFile, deletedAt' },
             createdAt: { type: 'string', format: 'date-time' },
           },
         },
