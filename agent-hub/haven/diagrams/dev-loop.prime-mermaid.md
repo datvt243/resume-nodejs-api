@@ -61,7 +61,6 @@ flowchart TD
 |---|---|---|
 | `fix-candidate-password-leak` | PENDING | `src/candidate/candidate.service.ts` — `handlerGetInformationByEmail` has no `.select()` at all; `handlerGetInformationById` double-wraps `whitelistSelect([select])`, making the select a permanent no-op. Result: `GET /api/v1/candidate/:email` and `PUT/PATCH /candidate/update` return the raw bcrypt password hash in the response. |
 | `fix-refresh-token-expiry-unused` | PENDING | `TOKEN_EXP_IN` (`.env`, already exported in config) is never used at any `jwtSign()` call site (`auth.service.ts`, `auth.controller.ts`, `api/v1/auth/services/login.ts`) — access and refresh tokens always share the same default 1h expiry, so the refresh token is pointless. |
-| `fix-access-token-jti` | SEALED | 2026-11-18 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-18/fix-access-token-jti-seal.md`. |
 | `email-auth-links` | SEALED | 2026-11-19 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-19/email-auth-links-seal.md`. |
 | `account-settings` | SEALED | 2026-11-20 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-20/account-settings-seal.md`. |
 | `confirm-general-info-unique-index` | SEALED | 2026-11-20 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-20/confirm-general-info-unique-index-seal.md`. |
@@ -81,3 +80,4 @@ flowchart TD
 | `cv-snapshot-account-fields` | SEALED | 2026-12-05 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-12-05/cv-snapshot-account-fields-seal.md`. |
 | `fix-pdf-font-timeout` | SEALED | 2026-12-13 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-13/fix-pdf-font-timeout-seal.md |
 | `fix-540-pdf-icon-link` | SEALED | 2026-12-19 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-19/fix-540-pdf-icon-link-seal.md |
+| `fix-543-pdf-embed-barlow` | SEALED | 2026-12-21 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-21/fix-543-pdf-embed-barlow-seal.md |
