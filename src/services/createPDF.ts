@@ -3,7 +3,9 @@
  * @see https://github.com/datvt243
  */
 
-import puppeteer, { Browser, Page } from 'puppeteer';
+import fs from 'fs';
+import path from 'path';
+import puppeteer, { Browser } from 'puppeteer';
 
 import { Response } from 'express';
 import { t, type SupportedLang } from '@/utils/i18n';
@@ -27,17 +29,13 @@ import {
 export type PdfTheme = 'classic' | 'modern';
 
 /**
- * The classic/modern layouts load Barlow from Google Fonts. `page.pdf()`
- * otherwise waits for `document.fonts.ready` for the full 30s default, and a
- * stalled font download fails the whole export; past this bound the PDF
- * prints with the fallback font instead.
+ * Barlow is embedded as base64 `@font-face` (vendored under `public/fonts/barlow/`),
+ * so the PDF never waits on a network font download (#540, #543).
  */
-const FONT_WAIT_MS = 5000;
-const waitForFonts = (page: Page) =>
-  page.waitForFunction(() => document.fonts.status === 'loaded', { timeout: FONT_WAIT_MS }).then(
-    () => undefined,
-    () => undefined,
-  );
+const FONT_DIR = path.join(__dirname, '../public/fonts/barlow');
+const BARLOW_FONT_FACES = fs
+  .readFileSync(path.join(FONT_DIR, 'barlow.css'), 'utf8')
+  .replace(/url\(([\w.-]+\.woff2)\)/g, (_m, file: string) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(FONT_DIR, file)).toString('base64')})`);
 
 export const createCV = async (data: AggregatedCandidateData, res: Response, options: { theme?: PdfTheme; lang?: SupportedLang } = {}) => {
   let browser: Browser | undefined;
@@ -63,7 +61,6 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
     await page.setContent(contentHTML, {
       waitUntil: 'domcontentloaded',
     });
-    await waitForFonts(page);
 
     const mm = '5mm';
     // Buffer only, never written under public/ — express.static would serve it without auth.
@@ -75,7 +72,6 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
         bottom: mm,
         left: mm,
       },
-      waitForFonts: false,
     });
 
     res.setHeader('Content-Disposition', `attachment; filename="${cvFilename({ cvFileName: data.cvFileName, content: buildAtsContent({ RECORD: data, lang: options.lang ?? 'vi' }), lang: options.lang ?? 'vi' })}"`);
@@ -106,10 +102,9 @@ export const renderPdfBuffer = async (data: AggregatedCandidateData, lang: Suppo
     const page = await browser.newPage();
     const { html: contentHTML } = pageRender(data, 'classic', lang);
     await page.setContent(contentHTML, { waitUntil: 'domcontentloaded' });
-    await waitForFonts(page);
 
     const mm = '5mm';
-    const pdfBuffer = await page.pdf({ format: 'A4', margin: { top: mm, right: mm, bottom: mm, left: mm }, waitForFonts: false });
+    const pdfBuffer = await page.pdf({ format: 'A4', margin: { top: mm, right: mm, bottom: mm, left: mm } });
     return Buffer.from(pdfBuffer);
   } finally {
     await browser.close().catch(() => undefined);
@@ -488,9 +483,7 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                 <meta name="keywords"/>
                 <title>${escapeHtml(fullName)} CV</title>
                 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css"/>
-                <link rel="preconnect" href="https://fonts.googleapis.com"/>
-                <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="crossorigin"/>
-                <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+                <style>${BARLOW_FONT_FACES}</style>
                 ${getStyles(theme)}
             </head>
             <body>
