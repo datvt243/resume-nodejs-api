@@ -33,3 +33,4 @@
 2026-12-21T11:58:29Z role=verifier outcome=SEAL node=fix-543-pdf-embed-barlow rerun=full spawn=fresh hub_bytes_before=102489 hub_bytes_after=101928
 2026-12-22T11:05:37Z role=verifier outcome=SEAL node=fix-542-pdf-escape-cv-text rerun=none spawn=fresh hub_bytes_before=101928 hub_bytes_after=101928
 2026-12-22T12:29:18Z role=verifier outcome=SEAL node=fix-546-classic-pdf-letter-spacing rerun=none spawn=fresh hub_bytes_before=101928 hub_bytes_after=101962
+2026-12-22T12:47:34Z role=verifier outcome=SEAL node=chore-547-prod-call-gate rerun=none spawn=fresh hub_bytes_before=101962 hub_bytes_after=103420

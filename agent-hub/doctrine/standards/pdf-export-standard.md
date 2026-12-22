@@ -131,6 +131,9 @@ a new export service must, in its evidence note, either (a) confirm each
 of the 10 rules above still holds (grep for `letter-spacing`, re-read
 `formatDate`, confirm locale usage, etc.), or (b) name the specific rule
 it doesn't apply to and why (e.g. "rule 8 doesn't apply — this is the
-classic template, which doesn't claim ATS-safety"). A verifier seeing an
+classic template, which doesn't claim ATS-safety"). "Pre-existing",
+"out of scope" or "unchanged" is neither (a) nor (b) — a rule violated
+in a touched file is fixed or recorded as an exception on the node. A
+verifier seeing an
 export-code diff with no mention of this file should treat that as a
 gap, not assume compliance.

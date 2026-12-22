@@ -48,8 +48,9 @@ Date in `YYYY-mm-dd` format, slug in kebab-case taken from the task name.
 - `## Dead ends` — each abandoned approach + the output line that ruled
   it out, appended as it happens (`implement` ALWAYS rule); `none`.
   What a resumed or compacted pass reads first (`pick_next` step 4)
-- `## Seal gate` — record the approval if there was an outward-facing
-  action, or "none"
+- `## Seal gate` — record the approval for every outward-facing action
+  in the whole pass, diagnosis included (a production host call counts),
+  or "none"
 
 ## Format — analyst spec note
 - Task (verbatim) · Doc (`doctrine/features/<slug>.md`, new|updated) ·

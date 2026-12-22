@@ -6,6 +6,12 @@
 - Output: `{status: sealed_pending_verifier | reopened_by_test | failed, node,
   diff summary, command, evidence}`
 - NEVER: `status: done` — only the verifier uses a sealed status.
+- NEVER: call a production host or log in as a production account
+  (API, DB, Redis, mail) while diagnosing or testing, without the
+  operator's recorded approval — it is an external API call (seal gate)
+  even when no diff exists yet: it spends the shared rate-limit bucket,
+  loads prod and can write data. Reproduce locally (`npm run dev`) or on
+  staging. Approved → quote the approval in the note's `## Seal gate`.
 - ALWAYS: an approach abandoned (still red, diff reverted, wrong cause)
   → append it to the note's `## Dead ends` right then: what was tried +
   the output line that ruled it out. Create the note (title lines) if
@@ -25,7 +31,8 @@
    Any comment added/changed follows `doctrine/standards/code-comments.md`
    (incl. its enabled opt-ins).
 4. SEAL GATE before any outward-facing action — stop, show the diff,
-   wait for approval.
+   wait for approval. Covers the whole pass, diagnosis included (see the
+   NEVER rule on production hosts above), not only the diff.
 5. Run the EXACT test command from `doctrine/MEMORY.md` — copied
    verbatim. Plus its `Typecheck` row: a standalone
    command → run it too; `inside Build` → the build run must be in the

@@ -66,7 +66,9 @@ text, no un-awaited network fonts, i18n-driven labels, zero-padded
 `MM/YYYY` dates, per-item lists that actually render, sanitized free-text
 HTML, no DOB/gender/photo, single-column for anything ATS-branded, real
 PDF metadata, no PII in on-disk paths) — confirm each one in the evidence
-note, or name which one doesn't apply and why. A change that only passes
+note, or name which one doesn't apply and why. "Pre-existing", "out of
+scope" or "unchanged" is not an outcome: a rule violated in a touched
+file is fixed or recorded as an exception on the node. A change that only passes
 `npm test`/`npm run build` without extracting the rendered PDF's real
 text is `EDIT_UNVERIFIED` for any of the first five rules, since those
 defects are invisible to the type checker and to a visual check.
