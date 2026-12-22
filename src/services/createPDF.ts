@@ -540,7 +540,6 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                     font-size: 2.4rem;
                     text-transform: uppercase;
                     font-weight: bold;
-                    letter-spacing: .25em;
                 }
                 .text-center { text-align: center }
 
@@ -550,7 +549,6 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                     font-size: 1.8rem;
                     text-transform: uppercase;
                     font-weight: bold;
-                    letter-spacing: .25em;
                     border-bottom: .2rem solid;
                     margin-bottom: 1rem
                 }
@@ -577,14 +575,12 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                     font-weight: bold;
                     font-size: 1.5rem;
                     text-transform: uppercase;
-                    letter-spacing: .18em;
                 }
                 .item .time {
                     font-size: .8em
                 }
                 .item .sub-title {
                     font-style: italic;
-                    letter-spacing: .06em;
                 }
                 .mb-0 { margin-bottom: 0 !important }
 
