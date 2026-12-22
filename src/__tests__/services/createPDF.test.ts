@@ -170,6 +170,9 @@ jest.mock('puppeteer', () => ({ launch: jest.fn() }));
 function createFakeBrowser() {
   return {
     newPage: jest.fn().mockResolvedValue({
+      setJavaScriptEnabled: jest.fn().mockResolvedValue(undefined),
+      setRequestInterception: jest.fn().mockResolvedValue(undefined),
+      on: jest.fn(),
       setContent: jest.fn().mockResolvedValue(undefined),
       pdf: jest.fn().mockResolvedValue(Buffer.from('fake-pdf-bytes')),
     }),
@@ -488,5 +491,42 @@ describe('pageRender lang=en with every section filled', () => {
     expect(html).toContain('Career break');
     expect(html).toContain('Company: Acme');
     expect(html).not.toMatch(/[À-ỹ]/);
+  });
+});
+
+describe('candidate text is escaped / sanitized (#542)', () => {
+  const PAYLOAD = '<img src=http://10.0.0.5/x><script>while(true){}</script>';
+
+  it('escapes plain fields and strips tags outside the allow-list from free text', () => {
+    const { html } = pageRender({
+      email: 'a@b.com',
+      firstName: '<b>Eve</b>',
+      address: '<img src=http://10.0.0.5/a>',
+      socialMedia: { github: '"><script>x</script>' },
+      introduction: `<p>Hi</p>${PAYLOAD}`,
+      experiences: [{ company: '<img src=x>', position: '<i>Dev</i>', description: `<ul><li>Built</li></ul>${PAYLOAD}`, skills: ['<s>Go</s>'] }],
+    } as never);
+
+    expect(html).not.toMatch(/<img|<script|<b>|<i>|<s>/);
+    expect(html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
+    expect(html).toContain('&lt;i&gt;Dev&lt;/i&gt;');
+    expect(html).toContain('<ul><li>Built</li></ul>');
+    expect(html).toContain('<p>Hi</p>');
+  });
+
+  it('renders entries with missing text fields instead of throwing', () => {
+    expect(() => pageRender({ email: 'a@b.com', experiences: [{ startDate: 0 }], references: [{}] } as never)).not.toThrow();
+  });
+
+  it('createCV and renderPdfBuffer disable JS and intercept requests before setting content', async () => {
+    for (const render of [() => createCV({ email: 'a@b.com' }, createFakeRes() as any), () => renderPdfBuffer({ email: 'a@b.com' })]) {
+      const browser = createFakeBrowser();
+      (puppeteer.launch as jest.Mock).mockResolvedValue(browser);
+      await render();
+      const page = await browser.newPage.mock.results[0]?.value;
+      expect(page.setJavaScriptEnabled).toHaveBeenCalledWith(false);
+      expect(page.setRequestInterception).toHaveBeenCalledWith(true);
+      expect(page.setRequestInterception.mock.invocationCallOrder[0]).toBeLessThan(page.setContent.mock.invocationCallOrder[0]);
+    }
   });
 });
