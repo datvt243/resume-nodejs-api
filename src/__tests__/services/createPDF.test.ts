@@ -314,8 +314,8 @@ describe('modern theme (issue #162)', () => {
     expect(html).toContain('09/2024');
   });
 
-  it('has zero letter-spacing anywhere in the generated CSS (pdf-export-standard.md rule 1)', () => {
-    const { html } = pageRender(sampleData, 'modern');
+  it.each(['classic', 'modern'] as const)('%s has zero letter-spacing anywhere in the generated CSS (pdf-export-standard.md rule 1)', (theme) => {
+    const { html } = pageRender(sampleData, theme);
     expect(html).not.toMatch(/letter-spacing/);
   });
 });
