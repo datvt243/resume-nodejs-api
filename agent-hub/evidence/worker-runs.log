@@ -31,3 +31,4 @@
 2026-12-12T17:39:09Z role=verifier outcome=SEAL node=fix-pdf-font-timeout rerun=none spawn=resumed hub_bytes_before=102004 hub_bytes_after=101972
 2026-12-19T13:32:59Z role=verifier outcome=SEAL node=fix-540-pdf-icon-link rerun=none spawn=fresh hub_bytes_before=101972 hub_bytes_after=  101940
 2026-12-21T11:58:29Z role=verifier outcome=SEAL node=fix-543-pdf-embed-barlow rerun=full spawn=fresh hub_bytes_before=102489 hub_bytes_after=101928
+2026-12-22T11:05:37Z role=verifier outcome=SEAL node=fix-542-pdf-escape-cv-text rerun=none spawn=fresh hub_bytes_before=101928 hub_bytes_after=101928

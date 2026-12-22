@@ -5,11 +5,11 @@
 
 import fs from 'fs';
 import path from 'path';
-import puppeteer, { Browser } from 'puppeteer';
+import puppeteer, { Browser, Page } from 'puppeteer';
 
 import { Response } from 'express';
 import { t, type SupportedLang } from '@/utils/i18n';
-import { buildAtsContent, cvFilename, escapeHtml, languageLine, splitSkills } from '@/services/createPDF.ats';
+import { buildAtsContent, cvFilename, escapeHtml, languageLine, sanitizeDescription, splitSkills } from '@/services/createPDF.ats';
 import {
   informationPersonal,
   Skill,
@@ -37,6 +37,23 @@ const BARLOW_FONT_FACES = fs
   .readFileSync(path.join(FONT_DIR, 'barlow.css'), 'utf8')
   .replace(/url\(([\w.-]+\.woff2)\)/g, (_m, file: string) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(FONT_DIR, file)).toString('base64')})`);
 
+const NORMALIZE_CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css';
+
+/**
+ * Defense in depth behind the escaping: the page renders candidate-written text in a
+ * `--no-sandbox` Chromium on the API host, so no script runs and nothing but the
+ * embedded fonts and normalize.css may load — anything else would be SSRF.
+ */
+const lockDownPage = async (page: Page) => {
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const url = req.url();
+    // A request still in flight when the page closes rejects; never let that become an unhandledRejection.
+    (url.startsWith('data:') || url === NORMALIZE_CSS_URL ? req.continue() : req.abort()).catch(() => undefined);
+  });
+};
+
 export const createCV = async (data: AggregatedCandidateData, res: Response, options: { theme?: PdfTheme; lang?: SupportedLang } = {}) => {
   let browser: Browser | undefined;
   try {
@@ -55,6 +72,7 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
     };
     browser = await puppeteer.launch(otp);
     const page = await browser.newPage();
+    await lockDownPage(page);
 
     const { html: contentHTML } = pageRender(data, options.theme ?? 'classic', options.lang ?? 'vi');
 
@@ -100,6 +118,7 @@ export const renderPdfBuffer = async (data: AggregatedCandidateData, lang: Suppo
   // Close in `finally`, or each failed render leaks a Chromium process
   try {
     const page = await browser.newPage();
+    await lockDownPage(page);
     const { html: contentHTML } = pageRender(data, 'classic', lang);
     await page.setContent(contentHTML, { waitUntil: 'domcontentloaded' });
 
@@ -206,20 +225,20 @@ const _helper = (lang: SupportedLang) => {
     // IIFE here previously shadowed it with its own `[]` default and
     // inverted the condition, so an item's skills never actually rendered.
     const getSkills = ((skillsList: string[]) => {
-      return skillsList.length ? `<div class="skills">${skillsList.join(', ')}</div>` : '';
+      return skillsList.length ? `<div class="skills">${skillsList.map(escapeHtml).join(', ')}</div>` : '';
     })(skills);
     return `
             <div class="item">
                 <div class="header">
                     <div class="d-flex between bg-gray mb-0">
-                        <div class="title">${title}</div>
+                        <div class="title">${escapeHtml(title)}</div>
                         <div class="time">${getTime}</div>
                     </div>
                 </div>
                 <div class="body">
-                    <p class="sub-title">${subTitle}</p>
-                    <div class="description"> 
-                        ${description}
+                    <p class="sub-title">${escapeHtml(subTitle)}</p>
+                    <div class="description">
+                        ${sanitizeDescription(description)}
                     </div>
                     ${getSkills}
                 </div>
@@ -238,7 +257,15 @@ const _helper = (lang: SupportedLang) => {
   };
   return {
     renderInfo: function (props: informationPersonal) {
-      const { firstName, lastName, phone, email, address, introduction, github, linkedin, website } = props;
+      const { introduction } = props;
+      const firstName = escapeHtml(props.firstName);
+      const lastName = escapeHtml(props.lastName);
+      const phone = escapeHtml(props.phone);
+      const email = escapeHtml(props.email);
+      const address = escapeHtml(props.address);
+      const github = escapeHtml(props.github);
+      const linkedin = escapeHtml(props.linkedin);
+      const website = escapeHtml(props.website);
 
       const getInfo = ({ phone, email, address }: { phone: string; email: string; address: string }) => {
         let _result = '';
@@ -270,7 +297,7 @@ const _helper = (lang: SupportedLang) => {
                         <div class="info mb-0">${getInfo({ phone, email, address })}</div>
                         <div class="website">${getWebsite({ github, linkedin, website })}</div>
                     </div>
-                    <div class="description">${introduction}</div>
+                    <div class="description">${sanitizeDescription(introduction)}</div>
                 </div>`;
     },
     renderCareer: function (generalInformation: { career?: string; careerGoal?: string }) {
@@ -285,15 +312,15 @@ const _helper = (lang: SupportedLang) => {
       if (!career && !careerGoal) return '';
 
       let _result = '';
-      career && (_result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${career}</p>`);
-      careerGoal && (_result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${careerGoal}</p>`);
+      career && (_result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${sanitizeDescription(career)}</p>`);
+      careerGoal && (_result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${sanitizeDescription(careerGoal)}</p>`);
 
       return _boxContent(t('cv.careerOrientation', lang), _result);
     },
     renderSkills: function (generalInformation: GeneralInformationData) {
       function getContent(title: string, names: string[]) {
         if (!names.length) return '';
-        return `<li>${title}: ${names.join(', ')}</li>`;
+        return `<li>${title}: ${names.map(escapeHtml).join(', ')}</li>`;
       }
       function getProfessionalSkills(skills: Skill[], groups: string[]) {
         const label = t('cv.professionalSkills', lang);
@@ -309,7 +336,7 @@ const _helper = (lang: SupportedLang) => {
 
           let str = '';
           for (const { name, skills } of _groups) {
-            skills.length && (str += `<li>${name}: ${skills.map((i) => i.name).join(', ')}</li>`);
+            skills.length && (str += `<li>${escapeHtml(name)}: ${skills.map((i) => escapeHtml(i.name)).join(', ')}</li>`);
           }
 
           return str;
@@ -403,7 +430,7 @@ const _helper = (lang: SupportedLang) => {
                       .map((el) => {
                         return `
                                 <li style="padding-right: 20px; text-transform: capitalize">
-                                    ${languageLine(el, lang)}
+                                    ${escapeHtml(languageLine(el, lang))}
                                 </li>`;
                       })
                       .join('')}
@@ -419,10 +446,10 @@ const _helper = (lang: SupportedLang) => {
                       .map((e: Reference) => {
                         return `
                                 <li class="col-6">
-                                    <p>${e.fullName.toLocaleUpperCase()}</p>
-                                    <p>${t('cv.companyLabel', lang)}: ${e.company}</p>
-                                    <p>${t('cv.positionLabel', lang)}: ${e.position}</p>
-                                    <p>Tel: ${e.phone} </p>
+                                    <p>${escapeHtml(e.fullName?.toLocaleUpperCase())}</p>
+                                    <p>${t('cv.companyLabel', lang)}: ${escapeHtml(e.company)}</p>
+                                    <p>${t('cv.positionLabel', lang)}: ${escapeHtml(e.position)}</p>
+                                    <p>Tel: ${escapeHtml(e.phone)} </p>
                                 </li>
                             `;
                       })
@@ -482,7 +509,7 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                 <meta name="description"/>
                 <meta name="keywords"/>
                 <title>${escapeHtml(fullName)} CV</title>
-                <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css"/>
+                <link rel="stylesheet" href="${NORMALIZE_CSS_URL}"/>
                 <style>${BARLOW_FONT_FACES}</style>
                 ${getStyles(theme)}
             </head>
