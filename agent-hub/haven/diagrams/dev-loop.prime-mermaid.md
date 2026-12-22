@@ -61,7 +61,6 @@ flowchart TD
 |---|---|---|
 | `fix-candidate-password-leak` | PENDING | `src/candidate/candidate.service.ts` — `handlerGetInformationByEmail` has no `.select()` at all; `handlerGetInformationById` double-wraps `whitelistSelect([select])`, making the select a permanent no-op. Result: `GET /api/v1/candidate/:email` and `PUT/PATCH /candidate/update` return the raw bcrypt password hash in the response. |
 | `fix-refresh-token-expiry-unused` | PENDING | `TOKEN_EXP_IN` (`.env`, already exported in config) is never used at any `jwtSign()` call site (`auth.service.ts`, `auth.controller.ts`, `api/v1/auth/services/login.ts`) — access and refresh tokens always share the same default 1h expiry, so the refresh token is pointless. |
-| `confirm-general-info-unique-index` | SEALED | 2026-11-20 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-20/confirm-general-info-unique-index-seal.md`. |
 | `project-default-sort-company` | SEALED | 2026-11-28 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-28/project-default-sort-company-seal.md`. |
 | `export-skills-languages-lang` | SEALED | 2026-11-29 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-29/export-skills-languages-lang-seal.md`. |
 | `docs-mark-resolved-traps` | SEALED | 2026-11-29 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-11-29/docs-mark-resolved-traps-seal.md`. |
@@ -81,3 +80,4 @@ flowchart TD
 | `fix-543-pdf-embed-barlow` | SEALED | 2026-12-21 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-21/fix-543-pdf-embed-barlow-seal.md |
 | `fix-542-pdf-escape-cv-text` | SEALED | 2026-12-22 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-22/fix-542-pdf-escape-cv-text-seal.md |
 | `fix-546-classic-pdf-letter-spacing` | SEALED | 2026-12-22 — archived, see `haven/diagrams/dev-loop-archive.md`. Evidence: `evidence/verifier/2026-12-22/fix-546-classic-pdf-letter-spacing-seal.md` |
+| `chore-547-prod-call-gate` | SEALED | 2026-12-22 — archived, see dev-loop-archive.md. Evidence: evidence/verifier/2026-12-22/chore-547-prod-call-gate-seal.md |

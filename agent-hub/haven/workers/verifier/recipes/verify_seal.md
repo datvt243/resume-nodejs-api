@@ -146,8 +146,12 @@ so every hub doesn't reason about it differently.
    otherwise `rejected` (not a REOPEN reason on its own). Record it in
    the verdict note.
 7. Scan all 5 forbidden states.
-8. Check the SEAL GATE — was approval recorded in the note if the diff
-   was outward-facing?
+8. Check the SEAL GATE against every action the notes record — plan
+   note, diagnosis, `## Dead ends`, `## Output` — not only the diff. Any
+   outward-facing action (commit/push/publish/delete, a call to a
+   production host or login as a production account) without the
+   operator's approval quoted in `## Seal gate` → REOPEN. `## Seal gate:
+   none` while the notes show such an action → REOPEN.
 9. Check proportionality — a diff that does more than the node requires
    → REOPEN (`SmallestDiff`).
 10. Verdict, exactly one of: SEAL (every criterion has cited evidence) or
@@ -235,5 +239,10 @@ so every hub doesn't reason about it differently.
 Agent tool, never the same context as the implementer pass.
 
 ## Project extensions
+- PDF/DOCX export diff (`CLAUDE.md` Project extensions): each of the 10
+  `pdf-export-standard.md` rules must read `holds` (with cited evidence),
+  `n/a — <why the rule cannot apply>`, or a recorded exception on the
+  node. "pre-existing", "out of scope" or "unchanged" is not an
+  outcome — a rule violated in a touched file → REOPEN.
 - A fresh `npm ci` + build/test in an isolated worktree counts as a `full`
   re-run (~50k tokens) — only when the re-run triggers above apply.
