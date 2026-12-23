@@ -6,7 +6,8 @@
 
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 import type { Express } from 'express';
 
 import { createApp } from '@/server';
@@ -42,7 +43,7 @@ const seed = (candidateId: mongoose.Types.ObjectId, fields: Record<string, unkno
   Application.create({ _id: new mongoose.Types.ObjectId(), candidateId, company: 'Acme', position: 'Dev', appliedDate: 1, ...fields });
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
   app = createApp();
 }, 120_000);

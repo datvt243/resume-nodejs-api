@@ -7,7 +7,8 @@
 
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 import type { Express } from 'express';
 
 import { createApp } from '@/server';
@@ -61,7 +62,7 @@ const createLink = (owner: Owner, body: Record<string, unknown> = {}, profileId 
 const notFoundBody = async () => (await request(app).get('/api/me/does-not-exist')).body;
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
   app = createApp();
 }, 120_000);

@@ -6,7 +6,8 @@
 
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 import type { Express } from 'express';
 
 import { createApp } from '@/server';
@@ -63,7 +64,7 @@ const marker = async (candidateId: mongoose.Types.ObjectId) =>
 
 beforeAll(async () => {
   Object.assign(process.env, { SMTP_HOST: 'smtp.test', APP_URL: 'https://app.test' });
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
   app = createApp();
 }, 120_000);

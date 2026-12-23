@@ -3,7 +3,8 @@
  * real (in-memory) MongoDB.
  */
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 
 import { Application, CoverLetter } from '@/models';
 import { handlerCreate, handlerUpdate, handlerGetExport } from '@/candidate_profile/cover_letter/coverLetter.service';
@@ -27,7 +28,7 @@ const letter = (fields: Record<string, unknown> = {}) => ({ _id: null, title: 'A
 const stored = async () => CoverLetter.findOne({ candidateId: me }).lean<{ _id: mongoose.Types.ObjectId; applicationId: unknown }>();
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
 }, 120_000);
 
