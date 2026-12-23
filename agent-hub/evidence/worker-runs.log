@@ -36,3 +36,4 @@
 2026-12-22T12:47:34Z role=verifier outcome=SEAL node=chore-547-prod-call-gate rerun=none spawn=fresh hub_bytes_before=101962 hub_bytes_after=103420
 2026-12-23T13:44:35Z role=verifier outcome=REOPEN node=refactor-545-unify-pdf-print rerun=none spawn=fresh hub_bytes_before=103420 hub_bytes_after=104493
 2026-12-23T13:49:43Z role=verifier outcome=SEAL node=refactor-545-unify-pdf-print rerun=none spawn=resumed hub_bytes_before=103420 hub_bytes_after=103401
+2026-12-23T14:09:46Z role=verifier outcome=SEAL node=fix-557-flaky-integration-tests rerun=none spawn=fresh hub_bytes_before=103401 hub_bytes_after=103387

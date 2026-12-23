@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 import type { Express } from 'express';
 
 import { createApp } from '@/server';
@@ -28,7 +29,7 @@ const login = async (email: string) => {
 const getProfiles = (token: string) => request(app).get('/api/v1/profile').set('Authorization', `Bearer ${token}`);
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
   app = createApp();
 

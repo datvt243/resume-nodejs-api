@@ -6,7 +6,8 @@
 
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 import type { Express } from 'express';
 
 import { createApp } from '@/server';
@@ -44,7 +45,7 @@ const make = async (model: AnyModel, candidateId: mongoose.Types.ObjectId, field
 const tailor = (token: string, body: Record<string, unknown>) => request(app).post('/api/v1/cv/tailor').set('Authorization', `Bearer ${token}`).send(body);
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
   app = createApp();
 }, 120_000);

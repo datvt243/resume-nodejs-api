@@ -30,6 +30,30 @@ describe('bcryptGenerateSalt', () => {
     });
 });
 
+describe('bcrypt cost', () => {
+  const ORIGINAL_WORKER_ID = process.env['JEST_WORKER_ID'];
+  afterEach(() => {
+    process.env['JEST_WORKER_ID'] = ORIGINAL_WORKER_ID;
+  });
+
+  it.each([
+    ['outside Jest (any deploy)', undefined, 12],
+    ['inside a Jest worker', '1', 4],
+  ])('%s hashes with the right cost', async (_label, workerId, rounds) => {
+    if (workerId === undefined) delete process.env['JEST_WORKER_ID'];
+    else process.env['JEST_WORKER_ID'] = workerId;
+    jest.clearAllMocks();
+    let generate: (pass: string) => Promise<string> = () => Promise.resolve('');
+    jest.isolateModules(() => {
+      ({ bcryptGenerateSalt: generate } = jest.requireActual<typeof import('@/utils/bcrypt')>('@/utils/bcrypt'));
+    });
+    (bcrypt.genSalt as jest.Mock).mockResolvedValue('salt');
+    (bcrypt.hash as jest.Mock).mockResolvedValue('hash');
+    await generate('pw');
+    expect((bcrypt.genSalt as jest.Mock).mock.calls[0]?.[0]).toBe(rounds);
+  });
+});
+
 describe('bcryptCompareHash', () => {
   beforeEach(() => {
       jest.clearAllMocks(); // 🔄 Reset mock trước mỗi test
