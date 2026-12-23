@@ -12,13 +12,13 @@
  * the same aggregated candidate data `handlerGetAboutMe` assembles —
  * independently unit-testable. `renderAtsHtml` turns that model into the
  * actual HTML string Puppeteer prints. `createCVAts` is the thin I/O
- * wrapper: launches Puppeteer, awaits font readiness, prints, applies
+ * wrapper: prints via the shared `printHtmlToPdf`, applies
  * PDF metadata, and sends the response.
  *
  * @author Đạt Võ <votan.it@gmail.com>
  * @see https://github.com/datvt243
  */
-import puppeteer from 'puppeteer';
+import puppeteer, { type Page, type PDFOptions } from 'puppeteer';
 import { filterXSS, type IFilterXSSOptions } from 'xss';
 import { Response } from 'express';
 import { t, type SupportedLang } from '@/utils/i18n';
@@ -35,6 +35,26 @@ const SANITIZE_OPTIONS: IFilterXSSOptions = {
   whiteList: { p: [], ul: [], ol: [], li: [], strong: [], em: [], br: [], a: ['href'] },
   stripIgnoreTag: true,
   stripIgnoreTagBody: ['script', 'style'],
+};
+
+/** The one font fallback stack for every PDF template (pdf-export-standard.md rule 2); classic/modern put embedded Barlow in front. */
+export const FONT_FALLBACK_STACK = 'Arial, Helvetica, "Liberation Sans", sans-serif';
+
+export const NORMALIZE_CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css';
+
+/**
+ * Defense in depth behind the escaping: the page renders candidate-written text in a
+ * `--no-sandbox` Chromium on the API host, so no script runs and nothing but the
+ * embedded fonts and normalize.css may load — anything else would be SSRF.
+ */
+const lockDownPage = async (page: Page) => {
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const url = req.url();
+    // A request still in flight when the page closes rejects; never let that become an unhandledRejection.
+    (url.startsWith('data:') || url === NORMALIZE_CSS_URL ? req.continue() : req.abort()).catch(() => undefined);
+  });
 };
 
 export const sanitizeDescription = (html: string | undefined | null): string => (html ? filterXSS(html, SANITIZE_OPTIONS) : '');
@@ -352,7 +372,7 @@ export const renderAtsHtml = (content: AtsContent, lang: SupportedLang = 'vi'): 
 <style>
   * { box-sizing: border-box; }
   body {
-    font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+    font-family: ${FONT_FALLBACK_STACK};
     font-size: 10.5pt;
     line-height: 1.4;
     color: #000;
@@ -437,7 +457,7 @@ export const renderAtsPdfBuffer = async (data: AggregatedCandidateData, options:
   const { lang = 'vi', pageFormat = 'A4' } = options;
   const { content, html } = pageRenderAts({ RECORD: data, lang, options: options.contentOptions });
 
-  const buffer = await applyPdfMetadata(await printHtmlToPdf(html, pageFormat), {
+  const buffer = await applyPdfMetadata(await printHtmlToPdf(html, { ...TAGGED_PDF_OPTIONS, format: pageFormat }), {
     title: `${content.fullName} - ${content.headline || 'CV'} CV`,
     author: content.fullName,
     subject: content.headline || 'CV',
@@ -449,37 +469,32 @@ export const renderAtsPdfBuffer = async (data: AggregatedCandidateData, options:
   return { buffer, content };
 };
 
-/** Prints self-contained HTML to a PDF buffer; shared by the ATS CV and the cover letter export. */
-export const printHtmlToPdf = async (html: string, pageFormat: 'A4' | 'Letter' = 'A4'): Promise<Buffer> => {
+/** ATS CV + cover letter: tagged, outlined, 15mm margins. */
+export const TAGGED_PDF_OPTIONS: PDFOptions = { format: 'A4', margin: { top: '15mm', right: '15mm', bottom: '15mm', left: '15mm' }, tagged: true, outline: true };
+
+/**
+ * The one Puppeteer print path — classic/modern CV, ATS CV and cover letter.
+ * Fonts: page.pdf() awaits `document.fonts.ready` — forced on, a caller can't print before fonts settle (pdf-export-standard.md rule 2).
+ */
+export const printHtmlToPdf = async (html: string, pdfOptions: PDFOptions): Promise<Buffer> => {
+  // Optional pin for CI/Docker; unset → puppeteer's own bundled Chromium.
   const executablePath = process.env['PUPPETEER_EXECUTABLE_PATH'];
   const browser = await puppeteer.launch({
     ...(executablePath ? { executablePath } : {}),
     headless: true,
+    // --disable-dev-shm-usage: small /dev/shm hosts (Render free tier) crash Chromium otherwise.
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
   });
-  let buffer: Buffer;
   // Close in `finally`, or each failed render leaks a Chromium process
   try {
     const page = await browser.newPage();
+    await lockDownPage(page);
     await page.setContent(html, { waitUntil: 'domcontentloaded' });
-    // Local system font stack only, but await readiness anyway —
-    // pdf-export-standard.md rule 2: never print before fonts settle.
-    await page.evaluate(() => document.fonts.ready);
-
-    const mm = '15mm';
-    buffer = Buffer.from(
-      await page.pdf({
-        format: pageFormat,
-        printBackground: false,
-        margin: { top: mm, right: mm, bottom: mm, left: mm },
-        tagged: true,
-        outline: true,
-      }),
-    );
+    // Buffer only, never written under public/ — express.static would serve it without auth.
+    return Buffer.from(await page.pdf({ ...pdfOptions, waitForFonts: true }));
   } finally {
     await browser.close().catch(() => undefined);
   }
-  return buffer;
 };
 
 /**

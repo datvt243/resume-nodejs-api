@@ -13,7 +13,7 @@ import { Response } from 'express';
 import { Document, Packer, Paragraph, HeadingLevel, TextRun } from 'docx';
 import { t, type SupportedLang } from '@/utils/i18n';
 import { applyPdfMetadata } from '@/services/pdfMetadata';
-import { buildContactLine, escapeHtml, printHtmlToPdf, slugifyFilename, type AtsContactInfo } from '@/services/createPDF.ats';
+import { buildContactLine, escapeHtml, FONT_FALLBACK_STACK, printHtmlToPdf, TAGGED_PDF_OPTIONS, slugifyFilename, type AtsContactInfo } from '@/services/createPDF.ats';
 
 export interface CoverLetterData {
   fullName: string;
@@ -61,7 +61,7 @@ export const renderCoverLetterHtml = (data: CoverLetterData, lang: SupportedLang
 <meta charset="UTF-8" />
 <title>${escapeHtml(`${data.fullName} - ${t('coverLetter.documentTitle', lang)}`)}</title>
 <style>
-  body { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; font-size: 11pt; line-height: 1.5; color: #000; margin: 0; }
+  body { font-family: ${FONT_FALLBACK_STACK}; font-size: 11pt; line-height: 1.5; color: #000; margin: 0; }
   h1, p { margin: 0 0 8pt 0; padding: 0; letter-spacing: normal; }
   .name { font-size: 18pt; font-weight: bold; }
   .contact { font-size: 10pt; }
@@ -108,7 +108,7 @@ export const createCoverLetterExport = async ({ data, res, lang, format }: { dat
     return;
   }
 
-  const buffer = await applyPdfMetadata(await printHtmlToPdf(renderCoverLetterHtml(data, lang)), {
+  const buffer = await applyPdfMetadata(await printHtmlToPdf(renderCoverLetterHtml(data, lang), TAGGED_PDF_OPTIONS), {
     title: `${data.fullName} - ${t('coverLetter.documentTitle', lang)}`,
     author: data.fullName,
     subject: roleLine(data) || t('coverLetter.documentTitle', lang),

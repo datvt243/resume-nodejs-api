@@ -4,7 +4,7 @@
 - Source: backfill from code
 - Issues: #383, #400
 - Anchors: `src/routers/api/v1/index.ts`, `src/candidate_me/index.ts`, `src/services/createPDF.ts`, `src/services/createPDF.ats.ts`, `src/services/createDocx.ts`, `src/services/pdfMetadata.ts`, `src/middlewares/verifyToken.middleware.ts`
-- Last verified: 4f36728
+- Last verified: b130150
 
 ## Goal
 A signed-in candidate downloads their own CV as a file (PDF or Word) or
