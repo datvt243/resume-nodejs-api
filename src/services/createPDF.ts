@@ -5,11 +5,10 @@
 
 import fs from 'fs';
 import path from 'path';
-import puppeteer, { Browser, Page } from 'puppeteer';
 
 import { Response } from 'express';
 import { t, type SupportedLang } from '@/utils/i18n';
-import { buildAtsContent, cvFilename, escapeHtml, languageLine, sanitizeDescription, splitSkills } from '@/services/createPDF.ats';
+import { buildAtsContent, cvFilename, escapeHtml, FONT_FALLBACK_STACK, languageLine, NORMALIZE_CSS_URL, printHtmlToPdf, sanitizeDescription, splitSkills } from '@/services/createPDF.ats';
 import {
   informationPersonal,
   Skill,
@@ -37,97 +36,22 @@ const BARLOW_FONT_FACES = fs
   .readFileSync(path.join(FONT_DIR, 'barlow.css'), 'utf8')
   .replace(/url\(([\w.-]+\.woff2)\)/g, (_m, file: string) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(FONT_DIR, file)).toString('base64')})`);
 
-const NORMALIZE_CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css';
-
-/**
- * Defense in depth behind the escaping: the page renders candidate-written text in a
- * `--no-sandbox` Chromium on the API host, so no script runs and nothing but the
- * embedded fonts and normalize.css may load — anything else would be SSRF.
- */
-const lockDownPage = async (page: Page) => {
-  await page.setJavaScriptEnabled(false);
-  await page.setRequestInterception(true);
-  page.on('request', (req) => {
-    const url = req.url();
-    // A request still in flight when the page closes rejects; never let that become an unhandledRejection.
-    (url.startsWith('data:') || url === NORMALIZE_CSS_URL ? req.continue() : req.abort()).catch(() => undefined);
-  });
-};
-
 export const createCV = async (data: AggregatedCandidateData, res: Response, options: { theme?: PdfTheme; lang?: SupportedLang } = {}) => {
-  let browser: Browser | undefined;
-  try {
-    /**
-     * Optional override for CI/Docker where a specific Chrome/Chromium must be pinned.
-     * Unset: puppeteer resolves its own bundled Chromium automatically.
-     */
-    const executablePath = process.env['PUPPETEER_EXECUTABLE_PATH'];
+  const lang = options.lang ?? 'vi';
+  const pdfBuffer = await renderPdfBuffer(data, lang, options.theme ?? 'classic');
 
-    const otp = {
-      ...(executablePath ? { executablePath } : {}),
-      headless: true,
-      // --disable-dev-shm-usage: avoids a Chromium crash on hosts with a
-      // small /dev/shm (e.g. Render's free tier) by using /tmp instead.
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-    };
-    browser = await puppeteer.launch(otp);
-    const page = await browser.newPage();
-    await lockDownPage(page);
-
-    const { html: contentHTML } = pageRender(data, options.theme ?? 'classic', options.lang ?? 'vi');
-
-    await page.setContent(contentHTML, {
-      waitUntil: 'domcontentloaded',
-    });
-
-    const mm = '5mm';
-    // Buffer only, never written under public/ — express.static would serve it without auth.
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      margin: {
-        top: mm,
-        right: mm,
-        bottom: mm,
-        left: mm,
-      },
-    });
-
-    res.setHeader('Content-Disposition', `attachment; filename="${cvFilename({ cvFileName: data.cvFileName, content: buildAtsContent({ RECORD: data, lang: options.lang ?? 'vi' }), lang: options.lang ?? 'vi' })}"`);
-    res.contentType('application/pdf');
-    res.send(pdfBuffer);
-  } finally {
-    // Also close on failure, or each failed export leaks a Chromium process
-    await browser?.close().catch(() => undefined);
-  }
+  res.setHeader('Content-Disposition', `attachment; filename="${cvFilename({ cvFileName: data.cvFileName, content: buildAtsContent({ RECORD: data, lang }), lang })}"`);
+  res.contentType('application/pdf');
+  res.send(pdfBuffer);
 };
 
 /**
- * Same classic-template render as `createCV`, minus the
- * HTTP response — used only by the ATS self-check endpoint
- * (`candidate_me/ats-check.ts`, `template=classic`) to diagnose the
- * classic template's own text-extraction quality. Does not change what
- * `createCV`/`GET /download-pdf` produce or how.
+ * Classic/modern template → PDF buffer. Behind `createCV` (`GET /download-pdf`)
+ * and the ATS self-check (`candidate_me/ats-check.ts`, `template=classic`).
  */
-export const renderPdfBuffer = async (data: AggregatedCandidateData, lang: SupportedLang = 'vi'): Promise<Buffer> => {
-  const executablePath = process.env['PUPPETEER_EXECUTABLE_PATH'];
-  const browser = await puppeteer.launch({
-    ...(executablePath ? { executablePath } : {}),
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-  });
-  // Close in `finally`, or each failed render leaks a Chromium process
-  try {
-    const page = await browser.newPage();
-    await lockDownPage(page);
-    const { html: contentHTML } = pageRender(data, 'classic', lang);
-    await page.setContent(contentHTML, { waitUntil: 'domcontentloaded' });
-
-    const mm = '5mm';
-    const pdfBuffer = await page.pdf({ format: 'A4', margin: { top: mm, right: mm, bottom: mm, left: mm } });
-    return Buffer.from(pdfBuffer);
-  } finally {
-    await browser.close().catch(() => undefined);
-  }
+export const renderPdfBuffer = async (data: AggregatedCandidateData, lang: SupportedLang = 'vi', theme: PdfTheme = 'classic'): Promise<Buffer> => {
+  const mm = '5mm';
+  return printHtmlToPdf(pageRender(data, theme, lang).html, { format: 'A4', margin: { top: mm, right: mm, bottom: mm, left: mm } });
 };
 
 export const pageRender = (RECORD: AggregatedCandidateData, theme: PdfTheme = 'classic', lang: SupportedLang = 'vi') => {
@@ -269,9 +193,9 @@ const _helper = (lang: SupportedLang) => {
 
       const getInfo = ({ phone, email, address }: { phone: string; email: string; address: string }) => {
         let _result = '';
-        address && (_result += address);
-        email && (_result += ` - <a href="mailto:${email}">${email}</a>`);
-        phone && (_result += ` - <a href="tel:${phone}">${phone}</a>`);
+        if (address) _result += address;
+        if (email) _result += ` - <a href="mailto:${email}">${email}</a>`;
+        if (phone) _result += ` - <a href="tel:${phone}">${phone}</a>`;
         return _result;
       };
       const getWebsite = ({
@@ -284,9 +208,9 @@ const _helper = (lang: SupportedLang) => {
         website?: string | undefined;
       }) => {
         let _result = '';
-        github && (_result += `<a href="${github}">${github}</a>`);
-        linkedin && (_result += ` - <a href="${linkedin}">${linkedin}</a>`);
-        website && (_result += ` - <a href="${website}">${website}</a>`);
+        if (github) _result += `<a href="${github}">${github}</a>`;
+        if (linkedin) _result += ` - <a href="${linkedin}">${linkedin}</a>`;
+        if (website) _result += ` - <a href="${website}">${website}</a>`;
         return _result;
       };
 
@@ -312,8 +236,8 @@ const _helper = (lang: SupportedLang) => {
       if (!career && !careerGoal) return '';
 
       let _result = '';
-      career && (_result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${sanitizeDescription(career)}</p>`);
-      careerGoal && (_result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${sanitizeDescription(careerGoal)}</p>`);
+      if (career) _result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${sanitizeDescription(career)}</p>`;
+      if (careerGoal) _result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${sanitizeDescription(careerGoal)}</p>`;
 
       return _boxContent(t('cv.careerOrientation', lang), _result);
     },
@@ -336,7 +260,7 @@ const _helper = (lang: SupportedLang) => {
 
           let str = '';
           for (const { name, skills } of _groups) {
-            skills.length && (str += `<li>${escapeHtml(name)}: ${skills.map((i) => escapeHtml(i.name)).join(', ')}</li>`);
+            if (skills.length) str += `<li>${escapeHtml(name)}: ${skills.map((i) => escapeHtml(i.name)).join(', ')}</li>`;
           }
 
           return str;
@@ -527,7 +451,7 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
   function getClassicStyles() {
     return `
             <style>
-                html { font-size: 9px; font-family: 'Barlow', Arial, Helvetica, 'Liberation Sans', sans-serif }
+                html { font-size: 9px; font-family: 'Barlow', ${FONT_FALLBACK_STACK} }
                 body { font-size: 1.4rem }
                 * {
                     line-height: 1.25;
@@ -608,7 +532,7 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
     const accent = '#2563eb';
     return `
             <style>
-                html { font-size: 9px; font-family: 'Barlow', Arial, sans-serif }
+                html { font-size: 9px; font-family: 'Barlow', ${FONT_FALLBACK_STACK} }
                 body { font-size: 1.4rem; color: #1f2937 }
                 * {
                     line-height: 1.3;
