@@ -63,6 +63,14 @@ describe('pageRender', () => {
     expect(html).toContain('ĐỊNH HƯỚNG NGHỀ NGHIỆP');
     expect(html).not.toContain('Mục tiêu nghề nghiệp');
   });
+
+  it('builds a well-formed head: escaped name as title, normalize.css as its own link', () => {
+    const { html } = pageRender({ email: 'test@example.com', firstName: 'Jane', lastName: '<Doe>' });
+
+    expect(html).toContain('<title>Jane &lt;Doe&gt; CV</title>');
+    expect(html).toMatch(/<\/title>\s*<link rel="stylesheet" href="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/normalize\//);
+    expect(html).not.toContain('href="/>');
+  });
 });
 
 describe('formatDate padding regression (doctrine/standards/pdf-export-standard.md rule 4)', () => {
@@ -162,6 +170,9 @@ jest.mock('puppeteer', () => ({ launch: jest.fn() }));
 function createFakeBrowser() {
   return {
     newPage: jest.fn().mockResolvedValue({
+      setJavaScriptEnabled: jest.fn().mockResolvedValue(undefined),
+      setRequestInterception: jest.fn().mockResolvedValue(undefined),
+      on: jest.fn(),
       setContent: jest.fn().mockResolvedValue(undefined),
       pdf: jest.fn().mockResolvedValue(Buffer.from('fake-pdf-bytes')),
     }),
@@ -253,6 +264,15 @@ describe('createCV failure handling (issue #225)', () => {
   });
 });
 
+describe('embedded Barlow font (#543)', () => {
+  it.each(['classic', 'modern'] as const)('%s layout embeds Barlow and fetches no web font', (theme) => {
+    const { html } = pageRender({ email: 'a@b.com' }, theme);
+
+    expect(html).not.toContain('fonts.googleapis.com');
+    expect(html.match(/font-family: 'Barlow';[^}]*url\(data:font\/woff2;base64,/g)).toHaveLength(6);
+  });
+});
+
 describe('renderPdfBuffer failure handling (issue #225)', () => {
   afterEach(() => jest.clearAllMocks());
 
@@ -294,8 +314,8 @@ describe('modern theme (issue #162)', () => {
     expect(html).toContain('09/2024');
   });
 
-  it('has zero letter-spacing anywhere in the generated CSS (pdf-export-standard.md rule 1)', () => {
-    const { html } = pageRender(sampleData, 'modern');
+  it.each(['classic', 'modern'] as const)('%s has zero letter-spacing anywhere in the generated CSS (pdf-export-standard.md rule 1)', (theme) => {
+    const { html } = pageRender(sampleData, theme);
     expect(html).not.toMatch(/letter-spacing/);
   });
 });
@@ -471,5 +491,42 @@ describe('pageRender lang=en with every section filled', () => {
     expect(html).toContain('Career break');
     expect(html).toContain('Company: Acme');
     expect(html).not.toMatch(/[À-ỹ]/);
+  });
+});
+
+describe('candidate text is escaped / sanitized (#542)', () => {
+  const PAYLOAD = '<img src=http://10.0.0.5/x><script>while(true){}</script>';
+
+  it('escapes plain fields and strips tags outside the allow-list from free text', () => {
+    const { html } = pageRender({
+      email: 'a@b.com',
+      firstName: '<b>Eve</b>',
+      address: '<img src=http://10.0.0.5/a>',
+      socialMedia: { github: '"><script>x</script>' },
+      introduction: `<p>Hi</p>${PAYLOAD}`,
+      experiences: [{ company: '<img src=x>', position: '<i>Dev</i>', description: `<ul><li>Built</li></ul>${PAYLOAD}`, skills: ['<s>Go</s>'] }],
+    } as never);
+
+    expect(html).not.toMatch(/<img|<script|<b>|<i>|<s>/);
+    expect(html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
+    expect(html).toContain('&lt;i&gt;Dev&lt;/i&gt;');
+    expect(html).toContain('<ul><li>Built</li></ul>');
+    expect(html).toContain('<p>Hi</p>');
+  });
+
+  it('renders entries with missing text fields instead of throwing', () => {
+    expect(() => pageRender({ email: 'a@b.com', experiences: [{ startDate: 0 }], references: [{}] } as never)).not.toThrow();
+  });
+
+  it('createCV and renderPdfBuffer disable JS and intercept requests before setting content', async () => {
+    for (const render of [() => createCV({ email: 'a@b.com' }, createFakeRes() as any), () => renderPdfBuffer({ email: 'a@b.com' })]) {
+      const browser = createFakeBrowser();
+      (puppeteer.launch as jest.Mock).mockResolvedValue(browser);
+      await render();
+      const page = await browser.newPage.mock.results[0]?.value;
+      expect(page.setJavaScriptEnabled).toHaveBeenCalledWith(false);
+      expect(page.setRequestInterception).toHaveBeenCalledWith(true);
+      expect(page.setRequestInterception.mock.invocationCallOrder[0]).toBeLessThan(page.setContent.mock.invocationCallOrder[0]);
+    }
   });
 });

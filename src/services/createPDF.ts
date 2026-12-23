@@ -3,11 +3,13 @@
  * @see https://github.com/datvt243
  */
 
-import puppeteer, { Browser } from 'puppeteer';
+import fs from 'fs';
+import path from 'path';
+import puppeteer, { Browser, Page } from 'puppeteer';
 
 import { Response } from 'express';
 import { t, type SupportedLang } from '@/utils/i18n';
-import { buildAtsContent, cvFilename, languageLine, splitSkills } from '@/services/createPDF.ats';
+import { buildAtsContent, cvFilename, escapeHtml, languageLine, sanitizeDescription, splitSkills } from '@/services/createPDF.ats';
 import {
   informationPersonal,
   Skill,
@@ -25,6 +27,32 @@ import {
 
 /** `classic` is the pre-existing visual template; `modern` is an additional visual theme (same content, different styling) — see `getHTMLLayout`'s `getStyles`. */
 export type PdfTheme = 'classic' | 'modern';
+
+/**
+ * Barlow is embedded as base64 `@font-face` (vendored under `public/fonts/barlow/`),
+ * so the PDF never waits on a network font download (#540, #543).
+ */
+const FONT_DIR = path.join(__dirname, '../public/fonts/barlow');
+const BARLOW_FONT_FACES = fs
+  .readFileSync(path.join(FONT_DIR, 'barlow.css'), 'utf8')
+  .replace(/url\(([\w.-]+\.woff2)\)/g, (_m, file: string) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(FONT_DIR, file)).toString('base64')})`);
+
+const NORMALIZE_CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css';
+
+/**
+ * Defense in depth behind the escaping: the page renders candidate-written text in a
+ * `--no-sandbox` Chromium on the API host, so no script runs and nothing but the
+ * embedded fonts and normalize.css may load — anything else would be SSRF.
+ */
+const lockDownPage = async (page: Page) => {
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const url = req.url();
+    // A request still in flight when the page closes rejects; never let that become an unhandledRejection.
+    (url.startsWith('data:') || url === NORMALIZE_CSS_URL ? req.continue() : req.abort()).catch(() => undefined);
+  });
+};
 
 export const createCV = async (data: AggregatedCandidateData, res: Response, options: { theme?: PdfTheme; lang?: SupportedLang } = {}) => {
   let browser: Browser | undefined;
@@ -44,6 +72,7 @@ export const createCV = async (data: AggregatedCandidateData, res: Response, opt
     };
     browser = await puppeteer.launch(otp);
     const page = await browser.newPage();
+    await lockDownPage(page);
 
     const { html: contentHTML } = pageRender(data, options.theme ?? 'classic', options.lang ?? 'vi');
 
@@ -89,6 +118,7 @@ export const renderPdfBuffer = async (data: AggregatedCandidateData, lang: Suppo
   // Close in `finally`, or each failed render leaks a Chromium process
   try {
     const page = await browser.newPage();
+    await lockDownPage(page);
     const { html: contentHTML } = pageRender(data, 'classic', lang);
     await page.setContent(contentHTML, { waitUntil: 'domcontentloaded' });
 
@@ -126,7 +156,7 @@ export const pageRender = (RECORD: AggregatedCandidateData, theme: PdfTheme = 'c
   _content += _.renderForeignLanguages(generalInformation?.foreignLanguages || []);
   _content += _.renderReferences(references);
 
-  const html = getHTMLLayout(_content, theme, lang);
+  const html = getHTMLLayout(_content, theme, lang, `${candidate.firstName} ${candidate.lastName}`.trim());
   return {
     email: candidate?.email || 'resume',
     html,
@@ -195,20 +225,20 @@ const _helper = (lang: SupportedLang) => {
     // IIFE here previously shadowed it with its own `[]` default and
     // inverted the condition, so an item's skills never actually rendered.
     const getSkills = ((skillsList: string[]) => {
-      return skillsList.length ? `<div class="skills">${skillsList.join(', ')}</div>` : '';
+      return skillsList.length ? `<div class="skills">${skillsList.map(escapeHtml).join(', ')}</div>` : '';
     })(skills);
     return `
             <div class="item">
                 <div class="header">
                     <div class="d-flex between bg-gray mb-0">
-                        <div class="title">${title}</div>
+                        <div class="title">${escapeHtml(title)}</div>
                         <div class="time">${getTime}</div>
                     </div>
                 </div>
                 <div class="body">
-                    <p class="sub-title">${subTitle}</p>
-                    <div class="description"> 
-                        ${description}
+                    <p class="sub-title">${escapeHtml(subTitle)}</p>
+                    <div class="description">
+                        ${sanitizeDescription(description)}
                     </div>
                     ${getSkills}
                 </div>
@@ -227,7 +257,15 @@ const _helper = (lang: SupportedLang) => {
   };
   return {
     renderInfo: function (props: informationPersonal) {
-      const { firstName, lastName, phone, email, address, introduction, github, linkedin, website } = props;
+      const { introduction } = props;
+      const firstName = escapeHtml(props.firstName);
+      const lastName = escapeHtml(props.lastName);
+      const phone = escapeHtml(props.phone);
+      const email = escapeHtml(props.email);
+      const address = escapeHtml(props.address);
+      const github = escapeHtml(props.github);
+      const linkedin = escapeHtml(props.linkedin);
+      const website = escapeHtml(props.website);
 
       const getInfo = ({ phone, email, address }: { phone: string; email: string; address: string }) => {
         let _result = '';
@@ -259,7 +297,7 @@ const _helper = (lang: SupportedLang) => {
                         <div class="info mb-0">${getInfo({ phone, email, address })}</div>
                         <div class="website">${getWebsite({ github, linkedin, website })}</div>
                     </div>
-                    <div class="description">${introduction}</div>
+                    <div class="description">${sanitizeDescription(introduction)}</div>
                 </div>`;
     },
     renderCareer: function (generalInformation: { career?: string; careerGoal?: string }) {
@@ -274,15 +312,15 @@ const _helper = (lang: SupportedLang) => {
       if (!career && !careerGoal) return '';
 
       let _result = '';
-      career && (_result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${career}</p>`);
-      careerGoal && (_result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${careerGoal}</p>`);
+      career && (_result += `<p><strong>${t('cv.careerLabel', lang)}:</strong> ${sanitizeDescription(career)}</p>`);
+      careerGoal && (_result += `<p><strong>${t('cv.careerGoalLabel', lang)}:</strong> ${sanitizeDescription(careerGoal)}</p>`);
 
       return _boxContent(t('cv.careerOrientation', lang), _result);
     },
     renderSkills: function (generalInformation: GeneralInformationData) {
       function getContent(title: string, names: string[]) {
         if (!names.length) return '';
-        return `<li>${title}: ${names.join(', ')}</li>`;
+        return `<li>${title}: ${names.map(escapeHtml).join(', ')}</li>`;
       }
       function getProfessionalSkills(skills: Skill[], groups: string[]) {
         const label = t('cv.professionalSkills', lang);
@@ -298,7 +336,7 @@ const _helper = (lang: SupportedLang) => {
 
           let str = '';
           for (const { name, skills } of _groups) {
-            skills.length && (str += `<li>${name}: ${skills.map((i) => i.name).join(', ')}</li>`);
+            skills.length && (str += `<li>${escapeHtml(name)}: ${skills.map((i) => escapeHtml(i.name)).join(', ')}</li>`);
           }
 
           return str;
@@ -392,7 +430,7 @@ const _helper = (lang: SupportedLang) => {
                       .map((el) => {
                         return `
                                 <li style="padding-right: 20px; text-transform: capitalize">
-                                    ${languageLine(el, lang)}
+                                    ${escapeHtml(languageLine(el, lang))}
                                 </li>`;
                       })
                       .join('')}
@@ -408,10 +446,10 @@ const _helper = (lang: SupportedLang) => {
                       .map((e: Reference) => {
                         return `
                                 <li class="col-6">
-                                    <p>${e.fullName.toLocaleUpperCase()}</p>
-                                    <p>${t('cv.companyLabel', lang)}: ${e.company}</p>
-                                    <p>${t('cv.positionLabel', lang)}: ${e.position}</p>
-                                    <p>Tel: ${e.phone} </p>
+                                    <p>${escapeHtml(e.fullName?.toLocaleUpperCase())}</p>
+                                    <p>${t('cv.companyLabel', lang)}: ${escapeHtml(e.company)}</p>
+                                    <p>${t('cv.positionLabel', lang)}: ${escapeHtml(e.position)}</p>
+                                    <p>Tel: ${escapeHtml(e.phone)} </p>
                                 </li>
                             `;
                       })
@@ -460,7 +498,7 @@ const _helper = (lang: SupportedLang) => {
   };
 };
 
-const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: SupportedLang = 'vi') => {
+const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: SupportedLang = 'vi', fullName = '') => {
   const htmlContent = `
         <!DOCTYPE html>
         <html lang="${lang}">
@@ -470,12 +508,9 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
                 <meta name="description"/>
                 <meta name="keywords"/>
-                <link rel="icon" href="/>
-                <title>Download CV</title>
-                <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css"/>
-                <link rel="preconnect" href="https://fonts.googleapis.com"/>
-                <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="crossorigin"/>
-                <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+                <title>${escapeHtml(fullName)} CV</title>
+                <link rel="stylesheet" href="${NORMALIZE_CSS_URL}"/>
+                <style>${BARLOW_FONT_FACES}</style>
                 ${getStyles(theme)}
             </head>
             <body>
@@ -492,7 +527,7 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
   function getClassicStyles() {
     return `
             <style>
-                html { font-size: 9px; font-family: 'Barlow' }
+                html { font-size: 9px; font-family: 'Barlow', Arial, Helvetica, 'Liberation Sans', sans-serif }
                 body { font-size: 1.4rem }
                 * {
                     line-height: 1.25;
@@ -505,7 +540,6 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                     font-size: 2.4rem;
                     text-transform: uppercase;
                     font-weight: bold;
-                    letter-spacing: .25em;
                 }
                 .text-center { text-align: center }
 
@@ -515,7 +549,6 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                     font-size: 1.8rem;
                     text-transform: uppercase;
                     font-weight: bold;
-                    letter-spacing: .25em;
                     border-bottom: .2rem solid;
                     margin-bottom: 1rem
                 }
@@ -542,14 +575,12 @@ const getHTMLLayout = (content = '', theme: PdfTheme = 'classic', lang: Supporte
                     font-weight: bold;
                     font-size: 1.5rem;
                     text-transform: uppercase;
-                    letter-spacing: .18em;
                 }
                 .item .time {
                     font-size: .8em
                 }
                 .item .sub-title {
                     font-style: italic;
-                    letter-spacing: .06em;
                 }
                 .mb-0 { margin-bottom: 0 !important }
 

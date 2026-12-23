@@ -37,7 +37,7 @@ const SANITIZE_OPTIONS: IFilterXSSOptions = {
   stripIgnoreTagBody: ['script', 'style'],
 };
 
-const sanitizeDescription = (html: string | undefined | null): string => (html ? filterXSS(html, SANITIZE_OPTIONS) : '');
+export const sanitizeDescription = (html: string | undefined | null): string => (html ? filterXSS(html, SANITIZE_OPTIONS) : '');
 
 /** Zero-padded `MM/YYYY` — the exact fix for the classic template's September-padding bug (pdf-export-standard.md rule 4). */
 const formatMonthYear = (val: number | null | undefined): string => {
@@ -64,8 +64,9 @@ const formatDateRange = ({
   return `${start} – ${end}`;
 };
 
-export const escapeHtml = (value: string): string =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Lean reads can omit a field saved before its '' default existed — print nothing, don't crash.
+export const escapeHtml = (value: string | undefined | null): string =>
+  (value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface AtsContactInfo {
   city?: string;
