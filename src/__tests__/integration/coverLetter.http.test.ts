@@ -6,7 +6,8 @@
 
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
+import { startMongo } from '@/__tests__/helpers/mongoMemory';
 import type { Express } from 'express';
 
 import { createApp } from '@/server';
@@ -48,7 +49,7 @@ const seedLetter = async (candidateId: mongoose.Types.ObjectId, fields: Record<s
 const download = (token: string, query: string) => request(app).get(`/api/v1/download-pdf?${query}`).set('Authorization', `Bearer ${token}`);
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await startMongo();
   await mongoose.connect(mongo.getUri());
   app = createApp();
 }, 120_000);

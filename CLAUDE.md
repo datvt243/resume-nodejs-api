@@ -8,7 +8,7 @@ Node.js/TypeScript REST API for managing candidate CVs/resumes with auth, PDF ex
 
 - Node.js + TypeScript 5.5 (strict, CommonJS) · Express 4 · MongoDB + Mongoose 8
 - Redis 4 (cache, token blacklist, rate limit — every use has an in-memory fallback)
-- JWT (access + refresh) + bcrypt (12 rounds) · Joi validation
+- JWT (access + refresh) + bcrypt (12 rounds; 4 only inside a Jest worker, `utils/bcrypt.ts`) · Joi validation
 - Puppeteer PDF (classic template in `createPDF.ts`); ATS template adds `pdf-lib` (metadata), `pdf-parse` (text extraction), `xss` (sanitization)
 - Winston + daily-rotate-file · Jest 29 + ts-jest · ESLint 9 (flat config, type-aware)
 

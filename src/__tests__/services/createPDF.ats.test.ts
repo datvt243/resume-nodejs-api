@@ -5,7 +5,9 @@
  * letter-spacing, no images, single column (no flex/grid layout), real
  * localized headings, sanitized free-text, no forbidden fields.
  */
-import { buildAtsContent, renderAtsHtml, pageRenderAts, renderAtsPdfBuffer, createCVAts } from '@/services/createPDF.ats';
+import { buildAtsContent, renderAtsHtml, pageRenderAts, renderAtsPdfBuffer, createCVAts, printHtmlToPdf, FONT_FALLBACK_STACK, TAGGED_PDF_OPTIONS } from '@/services/createPDF.ats';
+import { pageRender } from '@/services/createPDF';
+import { renderCoverLetterHtml } from '@/services/createCoverLetter';
 import puppeteer from 'puppeteer';
 import type { AggregatedCandidateData } from '@/types/candidate.type';
 
@@ -233,15 +235,41 @@ describe('ATS PDF failure handling (issue #225)', () => {
     // applyPdfMetadata, covered by the real-Puppeteer integration test
     // instead). `puppeteer.launch` is called unconditionally before any
     // later step, so a downstream failure is safe to swallow.
-    const page = { setContent: jest.fn(), evaluate: jest.fn().mockResolvedValue(undefined), pdf: jest.fn().mockResolvedValue(Buffer.from('')) };
+    const page = { setJavaScriptEnabled: jest.fn(), setRequestInterception: jest.fn(), on: jest.fn(), setContent: jest.fn(), pdf: jest.fn().mockResolvedValue(Buffer.from('')) };
     const browser = { newPage: jest.fn().mockResolvedValue(page), close: jest.fn().mockResolvedValue(undefined) };
     (puppeteer.launch as jest.Mock).mockResolvedValue(browser);
 
     await renderAtsPdfBuffer(fixture).catch(() => undefined);
 
-    expect(puppeteer.launch).toHaveBeenCalledWith(
+    expect((puppeteer.launch as jest.Mock).mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({ args: expect.arrayContaining(['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']) }),
     );
+  });
+});
+
+describe('one print path, one font stack (#545)', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it('printHtmlToPdf locks the page down before setContent and prints with the given options', async () => {
+    const page = { setJavaScriptEnabled: jest.fn(), setRequestInterception: jest.fn(), on: jest.fn(), setContent: jest.fn(), pdf: jest.fn().mockResolvedValue(Buffer.from('pdf')) };
+    const browser = { newPage: jest.fn().mockResolvedValue(page), close: jest.fn().mockResolvedValue(undefined) };
+    (puppeteer.launch as jest.Mock).mockResolvedValue(browser);
+
+    await expect(printHtmlToPdf('<p>x</p>', TAGGED_PDF_OPTIONS)).resolves.toEqual(Buffer.from('pdf'));
+
+    expect(page.setJavaScriptEnabled).toHaveBeenCalledWith(false);
+    for (const lockStep of [page.setJavaScriptEnabled, page.setRequestInterception]) {
+      expect(lockStep.mock.invocationCallOrder[0]).toBeLessThan(page.setContent.mock.invocationCallOrder[0] ?? 0);
+    }
+    expect(page.pdf).toHaveBeenCalledWith({ ...TAGGED_PDF_OPTIONS, waitForFonts: true });
+    expect(browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('classic, modern, ATS and cover letter all use FONT_FALLBACK_STACK', () => {
+    const coverLetter = renderCoverLetterHtml({ fullName: 'A', contact: { email: 'a@b.com', phone: '', address: '', github: '', linkedin: '', website: '' }, date: '2026-01-01', company: 'C', position: 'P', body: 'b' }, 'en');
+    for (const html of [pageRender(fixture, 'classic').html, pageRender(fixture, 'modern').html, renderAtsHtml(buildAtsContent({ RECORD: fixture }), 'en'), coverLetter]) {
+      expect([`font-family: ${FONT_FALLBACK_STACK}`, `font-family: 'Barlow', ${FONT_FALLBACK_STACK}`].some((rule) => html.includes(rule))).toBe(true);
+    }
   });
 });
 
