@@ -75,6 +75,11 @@ fi
 
 # 4. Local gate — build/test fail stops; baseline rows only report
 # Node outside package.json engines.node → the gate result means nothing
+# Non-interactive shells never run `nvm use`, so honour .nvmrc here (nvm.sh is not set -u safe)
+if [ -f .nvmrc ] && [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+  set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"; nvm use --silent >/dev/null || true; set -u
+  echo "node: $(node -v) (.nvmrc: $(cat .nvmrc))"
+fi
 range=$(node -p "(require('./package.json').engines || {}).node || ''")
 if [ -n "$range" ]; then
   ok=$(node -e 'try { process.stdout.write(String(require(process.argv[1]).satisfies(process.version, process.argv[2]))) } catch (e) { process.stdout.write("unknown") }' \
